@@ -430,7 +430,7 @@ function mainStateChange(e) {
             if (view.name === 'home' || view.name === 'history') render();
           }
         }
-        if (e.data === YT.PlayerState.ENDED) onEnded();
+        if (e.data === YT.PlayerState.ENDED && !(blend && e.target === blend.from && blendOutgoingEnded())) onEnded();
         updatePlayState();
 }
 function mainError(e) {
@@ -558,7 +558,7 @@ function showMainDeck() {
   decks.forEach((d) => {
     const f = d.getIframe?.(); if (!f) return;
     const main = d === player;
-    f.classList.toggle('deck-idle', !main); f.style.opacity = ''; f.style.zIndex = main ? '2' : '1';
+    f.classList.toggle('deck-idle', !main); f.style.opacity = ''; f.style.pointerEvents = ''; f.style.zIndex = main ? '2' : '1';
   });
 }
 function nextIndex() {
@@ -570,7 +570,7 @@ function maybeStartBlend() {
   if (!isPlaying || seeking || state.mix.style === 'off' || state.repeat === 'one' || !deck2Ready) return;
   const ni = nextIndex(); if (ni < 0) return;
   const len = MX.styleLength(state.mix.style, state.mix.len);
-  const at = MX.blendStart(player.getDuration?.() || 0, len);
+  const at = MX.blendStart(player.getDuration?.() || 0, len, !!player.getVideoData?.()?.isLive);
   // load the next song a few seconds early (paused at its start), so the fade begins on time
   if (at === null || (player.getCurrentTime?.() || 0) < at - PRELOAD) return;
   const key = state.qi + ':' + currentId();
@@ -578,7 +578,7 @@ function maybeStartBlend() {
   blendTried = key;
   const to = decks.find((d) => d !== player);
   blend = { from: player, to, qi: ni, id: state.queue[ni], len, at, style: state.mix.style, phase: 'loading', started: performance.now(), t0: 0, swapped: false };
-  const f = to.getIframe(); f.classList.remove('deck-idle'); f.style.opacity = '0'; f.style.zIndex = '3';
+  const f = to.getIframe(); f.classList.remove('deck-idle'); f.style.opacity = '0'; f.style.zIndex = '3'; f.style.pointerEvents = 'none';
   deckVolume(to, 0);
   to.loadVideoById(blend.id);
 }
@@ -586,31 +586,45 @@ function maybeStartBlend() {
 function finishBlend() {
   if (!blend) return;
   const b = blend; blend = null;
-  try { (b.swapped ? b.from : b.to).stopVideo(); } catch {}
+  const drop = b.swapped ? b.from : b.to;
+  try { deckVolume(drop, 0); drop.stopVideo(); } catch {}
   showMainDeck(); deckVolume(player, 1);
+}
+// the new song becomes the current one
+function swapToIncoming() {
+  blend.swapped = true;
+  player = blend.to; state.qi = blend.qi;
+  const st = player.getPlayerState?.();
+  isPlaying = st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING;
+  blend.to.getIframe().style.pointerEvents = '';
+  enterSong(); updatePlayState();
 }
 function mixTick() {
   if (!playerReady) return;
   if (!blend) return maybeStartBlend();
   const now = performance.now();
-  if (state.queue[blend.qi] !== blend.id) return finishBlend(); // the queue changed under us
+  if (state.queue[blend.qi] !== blend.id || state.repeat === 'one') return finishBlend(); // the queue or repeat changed under us
+  const p = blend.t0 ? (now - blend.t0) / (blend.len * 1000) : 0;
+  const g = MX.blendLevels(blend.phase, blend.style, p);
+  // volume and mute changes apply right away in every phase
+  deckVolume(blend.from, g.out); deckVolume(blend.to, g.in);
   if (blend.phase === 'loading') { if (now - blend.started > 10000) finishBlend(); return; } // next song never loaded
   if (blend.phase === 'ready') {
     if ((blend.from.getCurrentTime?.() || 0) >= blend.at) { blend.phase = 'starting'; blend.started = now; blend.to.playVideo(); }
     return;
   }
   if (blend.phase === 'starting') { if (now - blend.started > 5000) finishBlend(); return; }
-  const p = (now - blend.t0) / (blend.len * 1000);
-  const g = MX.fadeGains(blend.style, p);
-  deckVolume(blend.from, g.out); deckVolume(blend.to, g.in);
   blend.to.getIframe().style.opacity = String(Math.min(1, g.in));
-  if (!blend.swapped && g.in >= g.out) {
-    // the new song is now the louder one: it becomes the current song
-    blend.swapped = true;
-    player = blend.to; state.qi = blend.qi; isPlaying = true;
-    enterSong(); updatePlayState();
-  }
-  if (p >= 1) { const from = blend.from; blend = null; try { from.stopVideo(); } catch {} showMainDeck(); deckVolume(player, 1); }
+  if (!blend.swapped && g.in >= g.out) swapToIncoming(); // the new song is now the louder one
+  if (p >= 1) { const from = blend.from; blend = null; try { deckVolume(from, 0); from.stopVideo(); } catch {} showMainDeck(); deckVolume(player, 1); }
+}
+// the outgoing song reached its end while blending
+function blendOutgoingEnded() {
+  if (MX.endedAction(blend.phase) === 'cancel') { finishBlend(); return false; }
+  if (blend.phase === 'starting') { blend.phase = 'fading'; blend.t0 = performance.now(); }
+  if (!blend.swapped) swapToIncoming();
+  finishBlend(); // stops the old song, the new one carries on at full volume
+  return true;
 }
 function idleStateChange(e) {
   if (!blend || e.target !== blend.to || e.data !== YT.PlayerState.PLAYING) return;

@@ -84,3 +84,21 @@ test('estimateBpm returns null for silence and for noise', () => {
   let seed = 12345; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
   assert.equal(M.estimateBpm(Array.from({ length: 3000 }, rnd), 0.01), null);
 });
+
+test('blendStart never blends a live stream', () => {
+  assert.equal(M.blendStart(10800, 8, true), null);
+  assert.equal(M.blendStart(200, 8, false), 192);
+});
+
+test('blendLevels keeps the current song at full volume until the fade starts', () => {
+  for (const phase of ['loading', 'ready', 'starting']) assert.deepEqual(M.blendLevels(phase, 'crossfade', 0.9), { out: 1, in: 0 });
+  assert.deepEqual(M.blendLevels('fading', 'crossfade', 0), { out: 1, in: 0 });
+  assert.equal(M.blendLevels('fading', 'crossfade', 1).in, 1);
+});
+
+test('endedAction: the old song ending mid-blend hands over instead of restarting the new one', () => {
+  assert.equal(M.endedAction('fading'), 'forward');
+  assert.equal(M.endedAction('starting'), 'forward');
+  assert.equal(M.endedAction('loading'), 'cancel');
+  assert.equal(M.endedAction('ready'), 'cancel');
+});

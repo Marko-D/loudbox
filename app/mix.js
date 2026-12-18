@@ -25,10 +25,20 @@
   }
 
   // when (seconds into the song) to start bringing in the next one; null = don't blend
-  function blendStart(duration, len) {
-    if (!(len > 0) || !(duration >= 30) || duration < len * 2) return null;
+  // (a live stream reports the time since it began as its duration, so it is never blended)
+  function blendStart(duration, len, isLive = false) {
+    if (isLive || !(len > 0) || !(duration >= 30) || duration < len * 2) return null;
     return duration - len;
   }
+
+  // Loudness of the outgoing and incoming song for a blend phase: nothing changes until the fade runs.
+  function blendLevels(phase, style, p) {
+    return phase === 'fading' ? fadeGains(style, p) : { out: 1, in: 0 };
+  }
+
+  // The outgoing song ended during a blend: once the new song is playing (or being started), hand over to it;
+  // before that, give up on the blend and let the normal end-of-song logic run.
+  const endedAction = (phase) => (phase === 'fading' || phase === 'starting' ? 'forward' : 'cancel');
 
   function normalizeBpm(bpm) {
     let b = Number(bpm);
@@ -116,7 +126,7 @@
     return bpm === null ? null : Math.round(bpm * 2) / 2;
   }
 
-  const api = { estimateBpm, STYLES, styleLength, fadeGains, blendStart, normalizeBpm, tempoDistance, orderByShape, deezerQuery, pickDeezerMatch };
+  const api = { blendLevels, endedAction, estimateBpm, STYLES, styleLength, fadeGains, blendStart, normalizeBpm, tempoDistance, orderByShape, deezerQuery, pickDeezerMatch };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.LoudboxMix = api;
 })(this);
