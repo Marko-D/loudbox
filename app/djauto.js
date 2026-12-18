@@ -35,14 +35,14 @@
     const card = UI.root?.querySelector('#dj-auto'); if (!card) return;
     if (!card.dataset.built) {
       card.dataset.built = '1';
-      card.innerHTML = '<div class="dj-card-head"><h3>Auto mix</h3>'
+      card.innerHTML = '<div class="dj-auto-main"><div class="dj-card-head"><h3>Auto mix</h3>'
         + '<button class="dj-switch" id="dj-auto-on" role="switch" aria-checked="false" aria-label="Auto mix"><i></i></button></div>'
-        + '<p class="dj-auto-line" id="dj-auto-line"></p>'
+        + '<p class="dj-auto-line" id="dj-auto-line"></p></div>'
         + '<div class="dj-group"><span class="dj-glabel" id="dj-l-style">Transition</span>'
         + '<div class="dj-tiles" role="radiogroup" aria-labelledby="dj-l-style">'
         + STYLE_KEYS.map((k) => '<button class="dj-tile" role="radio" data-style="' + k + '" title="' + styleName(k) + '">' + curveSvg(k) + '<b>' + (k === 'dip' ? 'Fade out/in' : styleName(k)) + '</b><small data-len="' + k + '"></small></button>').join('')
         + '</div></div>'
-        + '<div class="dj-group" id="dj-len-group"><span class="dj-glabel" id="dj-l-len">Crossfade length</span>'
+        + '<div class="dj-group" id="dj-len-group"><span class="dj-glabel" id="dj-l-len">Length</span>'
         + '<div class="dj-seg" role="radiogroup" aria-labelledby="dj-l-len">' + LENGTHS.map((n) => '<button role="radio" data-len-set="' + n + '">' + n + ' s</button>').join('') + '</div></div>'
         + '<div class="dj-group"><span class="dj-glabel" id="dj-l-order">Order</span>'
         + '<div class="dj-seg dj-seg-shape" role="radiogroup" aria-labelledby="dj-l-order">'
@@ -57,16 +57,22 @@
         else return;
         render();
       });
-      card.querySelector('#dj-auto-fill').onclick = fill;
+      // Fill adds to the playlist, so it lives at the bottom of Up next
+      const fillBtn0 = card.querySelector('#dj-auto-fill');
+      UI.root.querySelector('.dj-queue').appendChild(fillBtn0);
+      fillBtn0.onclick = fill;
     }
     card.querySelector('#dj-auto-on').setAttribute('aria-checked', String(auto.on));
     card.classList.toggle('is-on', auto.on);
     card.querySelectorAll('[data-style]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.style === auto.style)));
     card.querySelectorAll('[data-len]').forEach((el) => { el.textContent = styleLen(el.dataset.len); });
     card.querySelectorAll('[data-len-set]').forEach((b) => b.setAttribute('aria-checked', String(Number(b.dataset.lenSet) === auto.len)));
-    card.querySelector('#dj-len-group').hidden = auto.style !== 'crossfade';
+    // the length only applies to Crossfade; it stays in place (dimmed) so nothing jumps around
+    const lenOff = auto.style !== 'crossfade', lg = card.querySelector('#dj-len-group');
+    lg.classList.toggle('is-off', lenOff);
+    lg.querySelectorAll('button').forEach((b) => { b.disabled = lenOff; });
     card.querySelectorAll('[data-shape]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.shape === auto.shape)));
-    const fillBtn = card.querySelector('#dj-auto-fill');
+    const fillBtn = UI.root.querySelector('#dj-auto-fill');
     fillBtn.disabled = auto.busy; fillBtn.textContent = auto.busy ? 'Finding songs…' : 'Fill with similar songs';
     status();
     UI.renderList();
@@ -75,7 +81,7 @@
   const clock = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   function status(at) {
     const line = UI.root?.querySelector('#dj-auto-line'), chip = UI.root?.querySelector('#dj-status');
-    if (!line) return;
+    if (!line || !chip) return;
     let text;
     if (!auto.on) text = 'Plays Up next from the top, blending each song into the next.';
     else if (auto.t) text = 'Blending into deck ' + other(auto.live) + '…';

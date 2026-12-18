@@ -52,6 +52,7 @@
         <h2>DJ mix</h2>
         <span class="dj-status" id="dj-status" hidden><i></i><span></span></span>
       </div>
+      <section class="dj-card dj-auto" id="dj-auto" aria-label="Auto mix"></section>
       <div class="dj-waves">
         ${SIDES.map((s) => `<canvas class="dj-wave" data-side="${s}" aria-hidden="true"></canvas>`).join('')}
         <div class="dj-playhead"></div>
@@ -67,7 +68,6 @@
         ${transport('B')}</div>
       </div>
       <aside class="dj-side">
-        <section class="dj-card dj-auto" id="dj-auto" aria-label="Auto mix"></section>
         <section class="dj-card dj-queue" aria-labelledby="dj-side-title">
         <div class="dj-side-head"><h3 id="dj-side-title">Up next</h3><span class="dj-side-n" id="dj-side-n"></span>
           <button class="dj-mini ghost" id="dj-side-clear">Clear</button><button class="dj-mini" data-act="add-next">Add songs…</button></div>
