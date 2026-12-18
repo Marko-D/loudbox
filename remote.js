@@ -1,0 +1,151 @@
+// Phone remote: a small server that runs only while "Phone remote" is on.
+// It listens on the home network, and every request must carry the secret key
+// from the QR code. Phones get the player state as Server-Sent Events and send
+// commands as small JSON POSTs; electron-main.js passes them to the page.
+const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const crypto = require('crypto');
+
+const FIRST_PORT = 47171;
+const LAST_PORT = 47181;
+const MAX_BODY = 4096;
+const FILES = {
+  '/remote': ['remote.html', 'text/html; charset=utf-8'],
+  '/remote.js': ['remote.js', 'text/javascript; charset=utf-8'],
+  '/remote.css': ['remote.css', 'text/css; charset=utf-8'],
+  '/icon.svg': ['icon.svg', 'image/svg+xml'],
+};
+
+function lanAddress(interfaces = os.networkInterfaces()) {
+  const all = Object.values(interfaces).flat().filter((i) => i && (i.family === 'IPv4' || i.family === 4) && !i.internal);
+  const rank = (a) => (a.startsWith('192.168.') ? 0 : a.startsWith('10.') ? 1 : /^172\.(1[6-9]|2\d|3[01])\./.test(a) ? 2 : 3);
+  const best = all.map((i) => i.address).sort((a, b) => rank(a) - rank(b))[0];
+  return best || null;
+}
+
+const SIMPLE = ['toggle', 'play', 'pause', 'next', 'prev'];
+const SONG = ['playNow', 'playNext', 'addToQueue'];
+
+function validateCommand(body) {
+  if (!body || typeof body !== 'object') return null;
+  const { type } = body;
+  if (SIMPLE.includes(type)) return { type };
+  if (type === 'seek') {
+    const t = Number(body.t);
+    return Number.isFinite(t) && t >= 0 ? { type, t } : null;
+  }
+  if (type === 'volume') {
+    const v = Number(body.v);
+    return Number.isFinite(v) ? { type, v: Math.max(0, Math.min(100, Math.round(v))) } : null;
+  }
+  if (SONG.includes(type)) {
+    const s = body.song;
+    if (!s || typeof s.id !== 'string' || !/^[\w-]{11}$/.test(s.id)) return null;
+    return { type, song: { id: s.id, title: String(s.title || '').slice(0, 300), author: String(s.author || '').slice(0, 200) } };
+  }
+  return null;
+}
+
+function createRemoteServer({ appDir, handleApi, onCommand, onClientsChange = () => {}, host, port = FIRST_PORT }) {
+  let server = null;
+  let token = null;
+  let lastState = null;
+  const clients = new Set();
+
+  const keyOk = (req, u) => {
+    const given = String(req.headers['x-loudbox-key'] || u.searchParams.get('k') || '');
+    if (!token || given.length !== token.length) return false;
+    return crypto.timingSafeEqual(Buffer.from(given), Buffer.from(token));
+  };
+  const send = (res, status, type, body) => {
+    res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store' });
+    res.end(body);
+  };
+  const changed = () => onClientsChange(clients.size);
+
+  async function handle(req, res) {
+    const u = new URL(req.url, 'http://x');
+    if (!keyOk(req, u)) return send(res, 403, 'text/plain', 'Forbidden');
+
+    const file = req.method === 'GET' && FILES[u.pathname];
+    if (file) {
+      return fs.readFile(path.join(appDir, file[0]), (err, data) => (err ? send(res, 404, 'text/plain', 'Not found') : send(res, 200, file[1], data)));
+    }
+    if (req.method === 'GET' && u.pathname === '/remote/events') {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
+      res.write(`data: ${JSON.stringify(lastState)}\n\n`);
+      const ping = setInterval(() => res.write(': ping\n\n'), 20000);
+      clients.add(res);
+      changed();
+      req.on('close', () => { clearInterval(ping); if (clients.delete(res)) changed(); });
+      return;
+    }
+    if (req.method === 'POST' && u.pathname === '/remote/cmd') {
+      let size = 0, body = '', tooBig = false;
+      req.on('data', (c) => { size += c.length; if (size > MAX_BODY) tooBig = true; else body += c; });
+      req.on('end', () => {
+        let cmd = null;
+        if (!tooBig) { try { cmd = validateCommand(JSON.parse(body)); } catch {} }
+        if (!cmd) return send(res, 400, 'text/plain', 'Bad command');
+        try { onCommand(cmd); } catch {}
+        res.writeHead(204); res.end();
+      });
+      return;
+    }
+    if (req.method === 'GET' && (u.pathname === '/api/search' || u.pathname === '/api/suggest')) {
+      if (await handleApi(req, res)) return;
+    }
+    send(res, 404, 'text/plain', 'Not found');
+  }
+
+  function listen(h, p) {
+    return new Promise((resolve, reject) => {
+      const s = http.createServer((req, res) => handle(req, res).catch(() => { if (!res.headersSent) send(res, 500, 'text/plain', 'Error'); }));
+      s.once('error', reject);
+      s.listen(p, h, () => resolve(s));
+    });
+  }
+
+  async function start() {
+    if (server) await stop();
+    const h = host || lanAddress();
+    if (!h) throw new Error('Connect this PC to Wi-Fi or a network first.');
+    token = crypto.randomBytes(32).toString('hex');
+    const ports = port === 0 ? [0] : Array.from({ length: LAST_PORT - port + 1 }, (_, i) => port + i);
+    let lastErr;
+    for (const p of ports) {
+      try { server = await listen(h, p); break; } catch (e) { lastErr = e; if (e.code !== 'EADDRINUSE') break; }
+    }
+    if (!server) { token = null; throw lastErr; }
+    const actual = server.address().port;
+    return { host: h, port: actual, url: `http://${h}:${actual}/remote?k=${token}` };
+  }
+
+  function stop() {
+    token = null;
+    for (const res of clients) res.end();
+    const had = clients.size > 0;
+    clients.clear();
+    if (had) changed();
+    const s = server;
+    server = null;
+    if (!s) return Promise.resolve();
+    return new Promise((resolve) => { s.close(() => resolve()); s.closeAllConnections?.(); });
+  }
+
+  function publish(state) {
+    lastState = state;
+    const msg = `data: ${JSON.stringify(state)}\n\n`;
+    for (const res of clients) res.write(msg);
+  }
+
+  return {
+    start, stop, publish,
+    clientCount: () => clients.size,
+    get token() { return token; },
+  };
+}
+
+module.exports = { lanAddress, validateCommand, createRemoteServer };

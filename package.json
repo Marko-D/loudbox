@@ -9,7 +9,8 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win nsis portable"
+    "dist": "electron-builder --win nsis portable",
+    "test": "node --test"
   },
   "build": {
     "appId": "app.loudbox.player",
@@ -21,6 +22,7 @@
       "electron-main.js",
       "electron-preload.js",
       "youtube.js",
+      "remote.js",
       "app/**/*",
       "package.json"
     ],
