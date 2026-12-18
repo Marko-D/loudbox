@@ -622,6 +622,61 @@ function idleError(e) {
 }
 setInterval(mixTick, 100);
 
+/* ---------------- learn tempo by listening (desktop app) ----------------
+   When a song's tempo is unknown, listen to the PC's sound for 30 s while it plays alone
+   and estimate the beat. The sound is analysed live and never stored. */
+const LISTEN_AFTER = 20, LISTEN_FOR = 30;
+let listen = null, listenStarting = false;
+const listenTried = new Set(); // songs with no clear beat this session: don't keep listening to them
+function listenWanted(id) {
+  return !!(window.loudboxWin && state.mix.listen && playerReady && isPlaying && !blend && !seeking &&
+    !state.muted && state.volume > 0 && id && !knownBpm(id) && !tempoPending.has(id) && !listenTried.has(id));
+}
+function stopListening() {
+  const L = listen; listen = null;
+  if (!L) return;
+  try { L.proc.disconnect(); L.src.disconnect(); } catch {}
+  L.stream.getTracks().forEach((t) => t.stop());
+  L.ctx.close().catch(() => {});
+}
+async function startListening(id) {
+  listenStarting = true;
+  try {
+    const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+    stream.getVideoTracks().forEach((t) => t.stop());
+    if (!stream.getAudioTracks().length || currentId() !== id) { stream.getTracks().forEach((t) => t.stop()); return; }
+    const ctx = new AudioContext();
+    const src = ctx.createMediaStreamSource(stream);
+    const proc = ctx.createScriptProcessor(512, 1, 1);
+    const L = { id, stream, ctx, src, proc, energy: [], hop: 512 / ctx.sampleRate };
+    proc.onaudioprocess = (e) => {
+      const d = e.inputBuffer.getChannelData(0); let sum = 0;
+      for (let i = 0; i < d.length; i++) sum += d[i] * d[i];
+      L.energy.push(Math.sqrt(sum / d.length));
+    };
+    src.connect(proc); proc.connect(ctx.destination); // the processor only runs when connected; it outputs silence
+    listen = L;
+  } catch { listenTried.add(id); } finally { listenStarting = false; }
+}
+function finishListening() {
+  const L = listen; stopListening();
+  const bpm = MX.estimateBpm(L.energy, L.hop);
+  if (!bpm) { listenTried.add(L.id); return; }
+  state.tempo[L.id] = { bpm, src: 'listen', at: Date.now() };
+  save();
+  if (view.name === 'queue') render();
+}
+setInterval(() => {
+  const id = currentId();
+  if (listen) {
+    // anything that changes what's coming out of the speakers spoils the measurement: drop it
+    if (listen.id !== id || !listenWanted(id)) return stopListening();
+    if (listen.energy.length * listen.hop >= LISTEN_FOR) finishListening();
+    return;
+  }
+  if (!listenStarting && listenWanted(id) && (player.getCurrentTime?.() || 0) >= LISTEN_AFTER) startListening(id);
+}, 1000);
+
 /* ---------------- progress loop ---------------- */
 setInterval(() => {
   if (!playerReady || seeking) return;

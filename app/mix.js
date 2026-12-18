@@ -87,7 +87,36 @@
     return null;
   }
 
-  const api = { STYLES, styleLength, fadeGains, blendStart, normalizeBpm, tempoDistance, orderByShape, deezerQuery, pickDeezerMatch };
+  // Tempo from a loudness envelope (one value per `hop` seconds).
+  // Onsets = rises in loudness; the beat is the repeat distance with the strongest autocorrelation
+  // in the 70–180 BPM range. null when there's no clear beat (silence, noise, speech).
+  function estimateBpm(energy, hop) {
+    const n = energy.length;
+    if (n < 4 || !(hop > 0)) return null;
+    const on = new Float64Array(n);
+    let sum = 0;
+    for (let i = 1; i < n; i++) { on[i] = Math.max(0, energy[i] - energy[i - 1]); sum += on[i]; }
+    if (sum < 1e-9) return null;
+    const mean = sum / n;
+    for (let i = 0; i < n; i++) on[i] = Math.max(0, on[i] - mean);
+    const minLag = Math.max(1, Math.floor(60 / 180 / hop)), maxLag = Math.ceil(60 / 70 / hop);
+    if (maxLag + 1 >= n) return null;
+    const ac = (lag) => { let s = 0; for (let i = lag; i < n; i++) s += on[i] * on[i - lag]; return s / (n - lag); };
+    const vals = [];
+    for (let lag = minLag - 1; lag <= maxLag + 1; lag++) vals.push(ac(lag));
+    let best = 1, total = 0;
+    for (let k = 1; k < vals.length - 1; k++) { total += vals[k]; if (vals[k] > vals[best]) best = k; }
+    const avg = total / (vals.length - 2);
+    if (!(vals[best] > 0) || vals[best] < 1.3 * avg) return null;
+    // refine between whole lags (parabola through the peak and its neighbours)
+    const a = vals[best - 1], b = vals[best], c = vals[best + 1], d = a - 2 * b + c;
+    const shift = d < 0 ? Math.max(-0.5, Math.min(0.5, (0.5 * (a - c)) / d)) : 0;
+    const lag = minLag - 1 + best + shift;
+    const bpm = normalizeBpm(60 / (lag * hop));
+    return bpm === null ? null : Math.round(bpm * 2) / 2;
+  }
+
+  const api = { estimateBpm, STYLES, styleLength, fadeGains, blendStart, normalizeBpm, tempoDistance, orderByShape, deezerQuery, pickDeezerMatch };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.LoudboxMix = api;
 })(this);

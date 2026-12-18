@@ -1,6 +1,6 @@
 // Loudbox desktop app (Electron). Serves the app folder on 127.0.0.1 because
 // YouTube's embedded player refuses to play from file:// pages.
-const { app, BrowserWindow, shell, Menu, ipcMain, screen } = require('electron');
+const { app, BrowserWindow, shell, Menu, ipcMain, screen, session, desktopCapturer } = require('electron');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -143,5 +143,19 @@ ipcMain.on('remote:state', (_e, state) => { if (remoteInfo) remote.publish(state
 app.on('before-quit', () => { remote.stop(); });
 
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-app.whenReady().then(createWindow);
+/* ---- mixing: let Loudbox's own page hear the PC's sound to learn song tempo ----
+   Only the app's top-level page (served from this PC) gets it, never YouTube's frames.
+   The page analyses the sound live; nothing is recorded. */
+function allowTempoListening() {
+  session.defaultSession.setDisplayMediaRequestHandler((req, cb) => {
+    const refuse = () => { try { cb({}); } catch {} }; // an empty answer refuses (Electron may throw while doing so)
+    const f = req.frame;
+    if (!f || f.parent || !/^http:\/\/(127\.0\.0\.1|localhost):\d+\//.test(f.url)) return refuse();
+    desktopCapturer.getSources({ types: ['screen'] })
+      .then((sources) => (sources[0] ? cb({ video: sources[0], audio: 'loopback' }) : refuse()))
+      .catch(refuse);
+  });
+}
+
+app.whenReady().then(() => { allowTempoListening(); createWindow(); });
 app.on('window-all-closed', () => app.quit());

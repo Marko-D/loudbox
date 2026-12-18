@@ -62,3 +62,25 @@ test('pickDeezerMatch matches remix to remix and original to original', () => {
   assert.equal(M.pickDeezerMatch(list, 'Alexandra Stan - Mr. Saxobeat'), 1);
   assert.equal(M.pickDeezerMatch([], 'x'), null);
 });
+
+function pulses(spacing, seconds = 30, hop = 0.01) {
+  const n = Math.round(seconds / hop), out = new Array(n).fill(0.05);
+  for (let t = 0; t < seconds; t += spacing) { const i = Math.round(t / hop); if (i < n) out[i] = 1; }
+  return out;
+}
+
+test('estimateBpm finds 120 BPM in a steady beat', () => {
+  const b = M.estimateBpm(pulses(0.5), 0.01);
+  assert.ok(Math.abs(b - 120) <= 1.5, 'got ' + b);
+});
+
+test('estimateBpm finds 129 BPM', () => {
+  const b = M.estimateBpm(pulses(60 / 129), 0.01);
+  assert.ok(Math.abs(b - 129) <= 1.5, 'got ' + b);
+});
+
+test('estimateBpm returns null for silence and for noise', () => {
+  assert.equal(M.estimateBpm(new Array(3000).fill(0), 0.01), null);
+  let seed = 12345; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  assert.equal(M.estimateBpm(Array.from({ length: 3000 }, rnd), 0.01), null);
+});
