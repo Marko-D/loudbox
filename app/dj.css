@@ -545,3 +545,15 @@
 }
 /* YouTube decks: say why tempo, EQ and sync are off */
 .dj-knob[disabled], [data-ctl="pitch"][disabled], [data-act="sync"][disabled] { cursor: not-allowed; }
+
+/* no empty space under the decks: the visuals take the spare height; with them off, the decks sit in the middle */
+@media (min-width: 1201px) {
+  .dj:has(.dj-vis:not([hidden])) { grid-template-rows: auto auto minmax(110px, 1fr) auto auto; }
+}
+@media (min-width: 1001px) and (max-width: 1200px) {
+  .dj:has(.dj-vis:not([hidden])) { grid-template-rows: auto auto auto minmax(110px, 1fr) auto auto; }
+}
+@media (min-width: 1001px) {
+  .dj .dj-vis:not(:fullscreen), .dj:has(.dj-waves:not([hidden])):has(.dj-vis:not([hidden])) .dj-vis:not(:fullscreen) { height: auto; min-height: 110px; }
+  .dj-console .dj-body { align-self: center; }
+}
