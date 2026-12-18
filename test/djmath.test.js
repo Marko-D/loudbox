@@ -38,3 +38,10 @@ test('syncPlan uses double or half tempo when closer, and refuses big gaps', () 
 test('peaks keeps the loudest sample per block', () => {
   assert.deepEqual(Array.from(D.peaks([0, 0.5, -0.9, 0.1], 2)).map((x) => Math.round(x * 10) / 10), [0.5, 0.9]);
 });
+
+test('refineBpm sharpens a rough tempo to within 0.05 BPM', () => {
+  const hop = 512 / 44100, secs = 60, n = Math.round(secs / hop), on = new Float32Array(n);
+  for (let t = 0.25; t < secs; t += 60 / 124) on[Math.round(t / hop)] = 1;
+  const b = D.refineBpm(on, hop, 124.5);
+  assert.ok(Math.abs(b - 124) <= 0.05, 'got ' + b);
+});

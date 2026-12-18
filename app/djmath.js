@@ -16,20 +16,31 @@
   const PITCH_RANGE = 0.08;
   const pitchRate = (p) => 1 + PITCH_RANGE * clamp(Number(p) || 0, -1, 1);
 
-  // Where the beat grid starts (seconds, within one beat): the offset whose beat positions
-  // collect the most onset energy.
-  function beatPhase(onsets, hop, bpm) {
-    const period = 60 / bpm, steps = Math.max(1, Math.round(period / hop));
+  // How well a beat grid (tempo + start) fits the onsets: the best start and its score.
+  function gridFit(onsets, hop, bpm) {
+    const period = 60 / bpm, steps = Math.max(1, Math.round(period / hop)), end = onsets.length * hop;
     let best = 0, bestSum = -1;
     for (let k = 0; k < steps; k++) {
       let sum = 0;
-      for (let t = k * hop; t < onsets.length * hop; t += period) {
+      for (let t = k * hop; t < end; t += period) {
         const i = Math.round(t / hop);
         sum += (onsets[i] || 0) + 0.5 * ((onsets[i - 1] || 0) + (onsets[i + 1] || 0));
       }
       if (sum > bestSum) { bestSum = sum; best = k; }
     }
-    return best * hop;
+    return { phase: best * hop, score: bestSum };
+  }
+  // Where the beat grid starts (seconds, within one beat)
+  const beatPhase = (onsets, hop, bpm) => gridFit(onsets, hop, bpm).phase;
+
+  // A rough tempo made exact: the tempo within ±1.5 BPM whose beat grid lines up best over the whole stretch
+  function refineBpm(onsets, hop, bpm) {
+    let best = bpm, bestScore = -1;
+    for (let c = bpm - 1.5; c <= bpm + 1.5 + 1e-9; c += 0.01) {
+      const { score } = gridFit(onsets, hop, c);
+      if (score > bestScore) { bestScore = score; best = c; }
+    }
+    return Math.round(best * 100) / 100;
   }
 
   // How to sync a deck to the master: the playback rate that gives the same effective tempo
@@ -78,7 +89,7 @@
     return out;
   }
 
-  const api = { xfadeGains, eqDb, pitchRate, PITCH_RANGE, beatPhase, syncPlan, peaks, envelope, onsets };
+  const api = { refineBpm, xfadeGains, eqDb, pitchRate, PITCH_RANGE, beatPhase, syncPlan, peaks, envelope, onsets };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.LoudboxDJMath = api;
 })(this);
