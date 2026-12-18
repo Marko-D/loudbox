@@ -434,3 +434,58 @@
 .dj-toggle[aria-checked="true"] i { background: var(--accent); }
 .dj-toggle[aria-checked="true"] i::after { transform: translateX(12px); background: var(--accent-ink); }
 @media (prefers-reduced-motion: reduce) { .dj-toggle i, .dj-toggle i::after { transition: none; } }
+
+/* ---------- visuals (moves with the music), under the waveforms ---------- */
+.dj-toggle + .dj-toggle { margin-left: 8px; }
+.dj-vis { position: relative; border-radius: 14px; overflow: hidden; height: clamp(110px, 17vh, 200px); background: #0b0a13; border: 1px solid var(--line); box-shadow: inset 0 1px 0 rgba(255,255,255,.035), 0 18px 40px -24px rgba(0,0,0,.7); }
+.dj-vis[hidden] { display: none; }
+.dj-vis canvas { width: 100%; height: 100%; display: block; }
+.dj-vis-shuffle { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; color: var(--muted); background: rgba(11,10,19,.55); opacity: 0; transition: opacity .15s; }
+.dj-vis:hover .dj-vis-shuffle, .dj-vis-shuffle:focus-visible { opacity: 1; }
+.dj-vis-shuffle:hover { color: var(--text); }
+.dj-vis-shuffle svg { width: 16px; height: 16px; fill: currentColor; }
+/* with both strips showing, each takes a little less height so the decks keep theirs */
+.dj:has(.dj-waves:not([hidden])):has(.dj-vis:not([hidden])) .dj-waves,
+.dj:has(.dj-waves:not([hidden])):has(.dj-vis:not([hidden])) .dj-vis { height: clamp(80px, 11vh, 150px); }
+
+/* rows: head, waveforms, visuals, deck titles, console */
+.dj { grid-template-rows: auto auto auto auto minmax(0, 1fr); }
+.dj > .dj-vis { grid-column: 2; grid-row: 3; }
+.dj > .dj-info { grid-row: 4; }
+.dj > .dj-console { grid-row: 5; }
+@media (max-width: 1200px) {
+  .dj { grid-template-rows: auto auto auto auto auto minmax(0, 1fr); }
+  .dj > .dj-vis { grid-column: 1; grid-row: 4; }
+  .dj > .dj-info { grid-row: 5; }
+  .dj > .dj-console { grid-row: 6; }
+}
+@media (max-width: 1000px) {
+  .dj > .dj-vis, .dj > .dj-info, .dj > .dj-console { grid-row: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .dj-vis-shuffle { transition: none; } }
+
+/* deck title card: the name gets the whole first line, tempo and time left go below it */
+.dj-track {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "letter name eject" "bpm bpm left" "over over over";
+  row-gap: 4px;
+}
+.dj-track .dj-letter { grid-area: letter; }
+.dj-track .dj-name { grid-area: name; }
+.dj-track .dj-eject { grid-area: eject; }
+.dj-track .dj-bpm { grid-area: bpm; font-size: 13px; }
+.dj-track .dj-left { grid-area: left; }
+.dj-track .dj-over { grid-area: over; margin-top: 2px; }
+.dj-track .dj-bpm:empty + .dj-left:empty { display: none; }
+
+/* remove-song button in the corner of the deck's video or platter */
+.dj-track { grid-template-areas: "letter name name" "bpm bpm left" "over over over"; }
+.dj-stage { position: relative; }
+.dj-stage-eject {
+  position: absolute; top: -8px; right: -8px; z-index: 2; width: 30px; height: 30px; display: grid; place-items: center;
+  border-radius: 50%; background: var(--raise); border: 1px solid var(--line); color: var(--muted);
+  box-shadow: 0 4px 12px rgba(0,0,0,.45);
+}
+.dj-stage-eject[hidden] { display: none; }
+.dj-stage-eject:hover { background: var(--danger); border-color: var(--danger); color: #fff; }
+.dj-stage-eject svg { width: 14px; height: 14px; fill: currentColor; }

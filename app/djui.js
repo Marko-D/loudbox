@@ -28,6 +28,7 @@
       <div class="dj-stage">
         <div class="dj-platter" data-f="platter" title="Drag to nudge"><div class="dj-label"><span>${s}</span></div></div>
         <div class="dj-video" data-f="video" hidden></div>
+        <button class="dj-stage-eject" data-act="eject" data-side="${s}" data-f="eject" aria-label="Remove the song from deck ${s}" title="Remove the song from this deck" hidden><svg viewBox="0 0 24 24"><path d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></svg></button>
         <button class="dj-load" data-act="load" data-side="${s}">Load a song</button>
       </div>
     </div>`;
@@ -51,6 +52,7 @@
         <button class="dj-icon" id="dj-close" aria-label="Close DJ mix" title="Close (Esc)">${SVG.close}</button>
         <h2>DJ mix</h2>
         <span class="dj-status" id="dj-status" hidden><i></i><span></span></span>
+        <button class="dj-toggle" id="dj-vis-toggle" role="switch" aria-checked="false" title="Show or hide visuals that move with the music"><i></i>Visuals</button>
         <button class="dj-toggle" id="dj-wave-toggle" role="switch" aria-checked="true" title="Show or hide the waveforms"><i></i>Waveform</button>
       </div>
       <section class="dj-card dj-auto" id="dj-auto" aria-label="Auto mix"></section>
@@ -58,9 +60,13 @@
         ${SIDES.map((s) => `<canvas class="dj-wave" data-side="${s}" aria-hidden="true"></canvas>`).join('')}
         <div class="dj-playhead"></div>
       </div>
+      <div class="dj-vis" hidden>
+        <canvas id="dj-vis-canvas" aria-hidden="true"></canvas>
+        <button class="dj-vis-shuffle" id="dj-vis-shuffle" aria-label="Change the visuals" title="Change the visuals"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-2.2 3-1.2-1.7L12.4 6H17zM3 6h4.6l8 11H17v-3l4 4-4 4v-3h-2.6l-8-11H3zm0 11h4l2.2-3 1.2 1.7L8.6 19H3z"/></svg></button>
+      </div>
       <div class="dj-info">${SIDES.map((s) => `<div class="dj-track" data-side="${s}" data-drop="${s}">
           <span class="dj-letter">${s}</span><span class="dj-name" data-f="name">Empty deck</span>
-          <span class="dj-bpm" data-f="bpm"></span><span class="dj-left" data-f="left"></span><button class="dj-eject" data-act="eject" data-side="${s}" data-f="eject" aria-label="Remove the song from deck ${s}" title="Remove from deck" hidden><svg viewBox="0 0 24 24"><path d="M12 5 5 13h14zM5 16h14v3H5z"/></svg></button>
+          <span class="dj-bpm" data-f="bpm"></span><span class="dj-left" data-f="left"></span>
           <canvas class="dj-over" data-side="${s}" title="Click to jump"></canvas></div>`).join('')}</div>
       <div class="dj-console">
       <div class="dj-body">${deckHtml('A')}<div class="dj-mixer">${channel('A')}${channel('B')}</div>${deckHtml('B')}</div>
@@ -419,7 +425,8 @@
       const d = decks[s], e = d.engine, color = css(s === 'A' ? '--deck-a' : '--deck-b');
       drawWave(root.querySelector(`.dj-wave[data-side="${s}"]`), d, color);
       drawOverview(root.querySelector(`.dj-over[data-side="${s}"]`), d, color);
-      field(s, 'name').textContent = e ? d.title : 'Empty deck';
+      const nameEl = field(s, 'name'), name = e ? d.title : 'Empty deck';
+      if (nameEl.textContent !== name) { nameEl.textContent = name; nameEl.title = e ? d.title : ''; } // full name on hover if it's cut off
       const bpm = e?.bpm ? e.bpm * (e.kind === 'local' ? e.rate : 1) : null;
       field(s, 'bpm').textContent = bpm ? `${bpm.toFixed(1)} BPM` : e ? 'Tempo unknown' : '';
       field(s, 'left').textContent = e?.duration ? `−${mmss(e.duration - e.time)}` : '';
