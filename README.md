@@ -51,9 +51,9 @@ Turn on **Mixing** in the Queue page and pick a style:
 
 Mixing blends songs; it doesn't beat-match. YouTube's player can't change a song's speed finely enough to line up beats.
 
-## DJ screen
+## Mainstage (DJ screen)
 
-Press **DJ mix** in the title bar to open two decks, A and B, with a mixer between them. Press **Esc** or **×** to go back to the normal player.
+Press **Mainstage** in the title bar to open two decks, A and B, with a mixer between them. Press **Esc** or **×** to go back to the normal player.
 
 **Loading songs**: each deck's **Load a song** button opens a picker:
 - **Search**: songs on YouTube
@@ -84,7 +84,7 @@ The **×** in the corner of a deck's video or platter removes its song.
 - **Crossfade length**: 4 to 15 seconds.
 - **Order** sorts Up next by tempo: Same tempo, Build up, Wind down or Peak.
 - The next song loads on the free deck a few seconds before the mix point. Two songs from this PC with close tempos are synced first, and the crossfader moves across by itself.
-- A line under the switch (and next to the DJ mix title) says what happens next, for example "Next blend in 0:35".
+- A line under the switch (and next to the Mainstage title) says what happens next, for example "Next blend in 0:35".
 - When Up next is empty, the last song plays out and auto mix switches off.
 
 ## Phone remote

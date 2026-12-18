@@ -46,11 +46,11 @@
   function build() {
     root = document.createElement('section');
     root.id = 'dj'; root.className = 'dj'; root.hidden = true;
-    root.setAttribute('aria-label', 'DJ mix');
+    root.setAttribute('aria-label', 'Mainstage');
     root.innerHTML = `
       <div class="dj-head">
-        <button class="dj-icon" id="dj-close" aria-label="Close DJ mix" title="Close (Esc)">${SVG.close}</button>
-        <h2>DJ mix</h2>
+        <button class="dj-icon" id="dj-close" aria-label="Close Mainstage" title="Close (Esc)">${SVG.close}</button>
+        <h2>Mainstage</h2>
         <span class="dj-status" id="dj-status" hidden><i></i><span></span></span>
         <button class="dj-toggle" id="dj-vis-toggle" role="switch" aria-checked="false" title="Show or hide visuals that move with the music"><i></i>Visuals</button>
         <button class="dj-toggle" id="dj-wave-toggle" role="switch" aria-checked="true" title="Show or hide the waveforms"><i></i>Waveform</button>
