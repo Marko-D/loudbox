@@ -215,9 +215,18 @@
     return null;
   }
 
+  // take the song off a deck (the deck is empty and ready for another song)
+  function eject(side) {
+    const d = decks[side];
+    if (!d.engine) return;
+    d.engine.unload();
+    Object.assign(d, { engine: null, title: '', key: '', pitch: 0, auto: null });
+    applyGains();
+  }
+
   function stopAll() {
     for (const d of Object.values(decks)) { d.engine?.pause(); d.auto = null; }
   }
 
-  window.LoudboxDJ = { decks, mixer, applyGains, applyEq, loadLocal, loadFile, loadYouTube, setPitch, sync, stopAll, audio };
+  window.LoudboxDJ = { decks, mixer, applyGains, applyEq, loadLocal, loadFile, loadYouTube, setPitch, sync, eject, stopAll, audio };
 })();

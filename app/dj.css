@@ -410,3 +410,18 @@
   #dj-auto .dj-tiles-order .dj-spark { grid-row: 1; width: 26px; height: 14px; }
   #dj-auto .dj-tiles-order .dj-tile b { grid-column: 1; grid-row: 2; }
 }
+
+/* eject, and the Up next tools row */
+.dj-track { grid-template-columns: auto 1fr auto auto auto; }
+.dj-eject { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; color: var(--muted); margin-right: -4px; }
+.dj-eject[hidden] { display: none; }
+.dj-eject:hover { background: var(--raise); color: var(--text); }
+.dj-eject svg { width: 15px; height: 15px; fill: currentColor; }
+.dj-side-tools { display: flex; gap: 6px; }
+.dj-side-tools .dj-mini { flex: 1; text-align: center; padding: 8px 10px; }
+.dj-side-tools .dj-fill-mini { background: var(--text); color: var(--ink); }
+.dj-side-tools .dj-fill-mini:hover { background: #fff; }
+.dj-side-tools .dj-fill-mini:disabled { opacity: .6; }
+/* waveform rows only for decks that have one */
+.dj-waves[hidden], .dj-wave[hidden] { display: none; }
+.dj-waves.is-single { grid-template-rows: minmax(0, 1fr); height: clamp(80px, 11vh, 130px); }

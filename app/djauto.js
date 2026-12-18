@@ -61,7 +61,8 @@
       });
       // Fill adds to the playlist, so it lives at the bottom of Up next
       const fillBtn0 = card.querySelector('#dj-auto-fill');
-      UI.root.querySelector('.dj-queue').appendChild(fillBtn0);
+      fillBtn0.className = 'dj-mini dj-fill-mini';
+      UI.root.querySelector('#dj-side-tools').appendChild(fillBtn0);
       fillBtn0.onclick = fill;
     }
     card.querySelector('#dj-auto-on').setAttribute('aria-checked', String(auto.on));
@@ -114,8 +115,9 @@
   }
 
   // add YouTube songs like the one playing (a PC song is matched to YouTube by its name first)
-  async function fill() {
-    const d = decks[auto.live || (decks.A.engine ? 'A' : 'B')];
+  async function fill(side) {
+    if (typeof side !== 'string') side = null;
+    const d = decks[side || auto.live || (decks.A.engine?.playing ? 'A' : decks.B.engine?.playing ? 'B' : decks.A.engine ? 'A' : 'B')];
     let seed = d.engine?.kind === 'yt' ? d.key : null;
     if (!seed) seed = [...upNext].reverse().find((e) => e.kind === 'yt')?.id || null;
     auto.busy = true; render();
@@ -124,25 +126,36 @@
         const r = await (await fetch('/api/search?q=' + encodeURIComponent(d.title))).json();
         if (Array.isArray(r) && r[0]) { cache[r[0].id] = cache[r[0].id] || r[0]; seed = r[0].id; }
       }
-      if (!seed) { toast('Load or add a song first, then fill with songs like it'); return; }
+      if (!seed) { toast('Load or add a song first, then fill with songs like it'); return 0; }
       const have = new Set(upNext.filter((e) => e.kind === 'yt').map((e) => e.id).concat(decks.A.key, decks.B.key));
       const list = (await fetchRadio(seed)).map((x) => x.id).filter((id) => !have.has(id)).slice(0, 15);
-      if (!list.length) { toast('No more similar songs found'); return; }
+      if (!list.length) { toast('No more similar songs found'); return 0; }
       await Promise.race([Promise.all(list.map((id) => tempoOf(id))), new Promise((r) => setTimeout(r, 8000))]);
       const tagged = list.map((id) => ({ id, bpm: knownBpm(id) != null ? MX.normalizeBpm(knownBpm(id)) : null }));
       MX.orderByShape(liveBpm(), tagged, auto.shape).forEach((id) => upNext.push({ kind: 'yt', id }));
       toast(`Added ${list.length} similar songs`);
-    } catch { toast('Couldn’t find similar songs. Check your internet connection.'); }
+      return list.length;
+    } catch { toast('Couldn’t find similar songs. Check your internet connection.'); return 0; }
     finally { auto.busy = false; render(); }
   }
 
   /* ---------------- the engine ---------------- */
   async function start() {
-    if (!upNext.length && !(decks.A.engine?.playing || decks.B.engine?.playing)) { toast('Add songs to Up next first'); return; }
+    const playing = decks.A.engine?.playing ? 'A' : decks.B.engine?.playing ? 'B' : null;
+    const loaded = playing || (decks.A.engine ? 'A' : decks.B.engine ? 'B' : null);
+    if (!upNext.length) { // fill Up next with songs like the one on the decks
+      if (!loaded) { toast('Load a song on a deck first. Auto mix then finds songs like it.'); return; }
+      auto.on = true; render();
+      const added = await fill(loaded);
+      if (!auto.on) return;
+      if (!added) { auto.on = false; render(); return; }
+    }
     auto.on = true; auto.next = null; auto.t = null;
     auto.live = decks.A.engine?.playing ? 'A' : decks.B.engine?.playing ? 'B' : null;
     render();
-    if (!auto.live) { // nothing playing: start the first song on deck A
+    if (!auto.live && loaded && decks[loaded].engine) { // a song is loaded but paused: it plays first
+      decks[loaded].engine.play(); auto.live = loaded; settle(loaded);
+    } else if (!auto.live) { // nothing playing: start the first song on deck A
       const side = 'A';
       if (!(await take(side))) return;
       if (!auto.on) return;
@@ -220,5 +233,14 @@
     }
   }
 
-  window.LoudboxDJAuto = { render, stop: () => stop(true), start, state: auto };
+  // the user took a song off a deck: stop if it was the playing one, else forget the prepared next song
+  function ejected(side) {
+    if (!auto.on) return;
+    if (side === auto.live) { stop(); toast('Auto mix stopped: its song was removed'); return; }
+    if (auto.t) { auto.t = null; settle(auto.live); }
+    auto.next = null;
+    for (const d of Object.values(decks)) d.auto = null;
+    DJ.applyGains();
+  }
+  window.LoudboxDJAuto = { render, stop: () => stop(true), start, ejected, state: auto };
 })();

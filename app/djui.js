@@ -59,7 +59,7 @@
       </div>
       <div class="dj-info">${SIDES.map((s) => `<div class="dj-track" data-side="${s}" data-drop="${s}">
           <span class="dj-letter">${s}</span><span class="dj-name" data-f="name">Empty deck</span>
-          <span class="dj-bpm" data-f="bpm"></span><span class="dj-left" data-f="left"></span>
+          <span class="dj-bpm" data-f="bpm"></span><span class="dj-left" data-f="left"></span><button class="dj-eject" data-act="eject" data-side="${s}" data-f="eject" aria-label="Remove the song from deck ${s}" title="Remove from deck" hidden><svg viewBox="0 0 24 24"><path d="M12 5 5 13h14zM5 16h14v3H5z"/></svg></button>
           <canvas class="dj-over" data-side="${s}" title="Click to jump"></canvas></div>`).join('')}</div>
       <div class="dj-console">
       <div class="dj-body">${deckHtml('A')}<div class="dj-mixer">${channel('A')}${channel('B')}</div>${deckHtml('B')}</div>
@@ -70,7 +70,8 @@
       <aside class="dj-side">
         <section class="dj-card dj-queue" aria-labelledby="dj-side-title">
         <div class="dj-side-head"><h3 id="dj-side-title">Up next</h3><span class="dj-side-n" id="dj-side-n"></span>
-          <button class="dj-mini ghost" id="dj-side-clear">Clear</button><button class="dj-mini" data-act="add-next">Add songs…</button></div>
+          <button class="dj-mini ghost" id="dj-side-clear">Clear</button></div>
+        <div class="dj-side-tools" id="dj-side-tools"><button class="dj-mini" data-act="add-next">Add songs…</button></div>
         <ol class="dj-next" id="dj-next" aria-label="Up next. Drag a song onto deck A or B."></ol>
         </section>
       </aside>
@@ -104,6 +105,7 @@
     const d = decks[side], e = d.engine;
     if (name === 'load') return openPicker(side);
     if (!e) return toast(`Load a song on deck ${side} first`);
+    if (name === 'eject') { window.LoudboxDJAuto?.ejected(side); DJ.eject(side); setPitchUi(side, 0); return; }
     if (name === 'play') { e.playing ? e.pause() : e.play(); }
     if (name === 'cue') { if (e.playing) { e.pause(); e.seek(e.cuePoint); } else { e.cuePoint = e.time; toast(`Cue point set on deck ${side}`); } }
     if (name === 'sync') { const msg = DJ.sync(side); if (msg) toast(msg); else { setPitchUi(side, d.pitch); toast(`Deck ${side} synced to deck ${other(side)}`); } }
@@ -389,8 +391,21 @@
   }
 
   const mmss = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  // a deck playing a YouTube song has no waveform, so its row is taken away (and the whole strip when neither needs one)
+  let laneKey = '';
+  function lanes() {
+    const show = SIDES.filter((s) => decks[s].engine?.kind !== 'yt'), key = show.join('');
+    if (key === laneKey) return;
+    laneKey = key;
+    const waves = $$('.dj-waves');
+    SIDES.forEach((s) => { root.querySelector(`.dj-wave[data-side="${s}"]`).hidden = !show.includes(s); });
+    waves.hidden = !show.length;
+    waves.classList.toggle('is-single', show.length === 1);
+    sizeCanvases();
+  }
   function frame() {
     if (!isOpen) return;
+    lanes();
     for (const s of SIDES) {
       const d = decks[s], e = d.engine, color = css(s === 'A' ? '--deck-a' : '--deck-b');
       drawWave(root.querySelector(`.dj-wave[data-side="${s}"]`), d, color);
@@ -399,6 +414,7 @@
       const bpm = e?.bpm ? e.bpm * (e.kind === 'local' ? e.rate : 1) : null;
       field(s, 'bpm').textContent = bpm ? `${bpm.toFixed(1)} BPM` : e ? 'Tempo unknown' : '';
       field(s, 'left').textContent = e?.duration ? `−${mmss(e.duration - e.time)}` : '';
+      field(s, 'eject').hidden = !e;
       field(s, 'pitchv').textContent = `${d.pitch >= 0 ? '+' : '−'}${Math.abs(d.pitch * DM.PITCH_RANGE * 100).toFixed(1)}%`;
       const yt = e?.kind === 'yt';
       field(s, 'video').hidden = !yt; field(s, 'platter').hidden = yt;

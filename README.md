@@ -67,13 +67,15 @@ Press **DJ mix** in the title bar to open two decks, A and B, with a mixer betwe
 - **Cue**: while paused, sets the cue point; while playing, jumps back to it
 - drag the platter to nudge the song forwards or back
 
-**YouTube songs** show their video on the deck and get **Play**, **Cue**, volume and the crossfader. YouTube's player can't change speed or EQ.
+**YouTube songs** show their video on the deck and get **Play**, **Cue**, volume and the crossfader. YouTube's player can't change speed or EQ, and they have no waveform row.
 
-**Up next** (on the right) is the playlist: add songs with **Add songs…**, **Add to auto mix** in the picker, or **Fill with similar songs** at the bottom of the list.
+The **eject** button on a deck's title card removes its song.
+
+**Up next** (on the right) is the playlist: add songs with **Add songs…** or **Fill with similar songs** at the top of the list, or **Add to auto mix** in the picker.
 - Drag a song onto deck A or B to load it there, or use its **A** / **B** buttons.
 - Drag songs up and down to change the order.
 
-**Auto mix** (on the left): switch it on and the decks take turns through Up next.
+**Auto mix** (on the left): switch it on and the decks take turns through Up next. If Up next is empty, it first fills it with songs like the one on the decks.
 - **Transition**: Crossfade, Long blend, Quick mix, Fade out/in or Straight cut. Each button shows its fade curve: deck A's colour going out, deck B's coming in.
 - **Crossfade length**: 4 to 15 seconds.
 - **Order** sorts Up next by tempo: Same tempo, Build up, Wind down or Peak.
