@@ -6,41 +6,88 @@
   const upNext = UI.upNext;
   const PRELOAD = 5; // seconds before the mix point that the next song loads
   const other = (s) => (s === 'A' ? 'B' : 'A');
-  const auto = { on: false, style: state.mix.style === 'off' ? 'crossfade' : state.mix.style, shape: 'same', live: null, next: null, t: null, busy: false };
+  const auto = { on: false, style: state.mix.style === 'off' ? 'crossfade' : state.mix.style, shape: 'same', len: Math.max(4, Math.min(15, Number(state.mix.len) || 8)), live: null, next: null, t: null, busy: false };
   let timer = 0;
 
   const SHAPES = [['same', 'Same tempo'], ['build', 'Build up'], ['wind', 'Wind down'], ['peak', 'Peak']];
   const styleName = (k) => (k === 'off' ? 'Straight cut' : MX.STYLES[k].label);
 
-  /* ---------------- the bar ---------------- */
-  function render() {
-    const bar = UI.root?.querySelector('#dj-auto'); if (!bar) return;
-    if (!bar.dataset.built) {
-      bar.dataset.built = '1';
-      bar.innerHTML = `
-        <button class="dj-switch" id="dj-auto-on" role="switch" aria-checked="false"><i></i>Auto mix</button>
-        <label class="dj-sel"><span>Style</span><select id="dj-auto-style">${Object.keys(MX.STYLES).map((k) => `<option value="${k}">${styleName(k)}</option>`).join('')}</select></label>
-        <label class="dj-sel"><span>Order</span><select id="dj-auto-shape">${SHAPES.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
-        <button class="dj-mini" id="dj-auto-fill" title="Add songs like the one playing">Fill with similar songs</button>
-        <span class="dj-upnext" id="dj-upnext"></span>
-        <button class="dj-mini ghost" id="dj-auto-clear">Clear</button>`;
-      bar.querySelector('#dj-auto-on').onclick = () => (auto.on ? stop() : start());
-      bar.querySelector('#dj-auto-style').onchange = (e) => { auto.style = e.target.value; };
-      bar.querySelector('#dj-auto-shape').onchange = (e) => { auto.shape = e.target.value; reorder(); render(); };
-      bar.querySelector('#dj-auto-fill').onclick = fill;
-      bar.querySelector('#dj-auto-clear').onclick = () => { upNext.length = 0; render(); };
-    }
-    bar.querySelector('#dj-auto-on').setAttribute('aria-checked', String(auto.on));
-    bar.querySelector('#dj-auto-style').value = auto.style;
-    bar.querySelector('#dj-auto-shape').value = auto.shape;
-    const n = upNext.length;
-    bar.querySelector('#dj-upnext').textContent = n ? `Up next: ${n} song${n > 1 ? 's' : ''}` : 'Up next is empty';
-    bar.querySelector('#dj-upnext').title = upNext.map(label).join('\n');
-    bar.querySelector('#dj-auto-clear').hidden = !n;
-    const fillBtn = bar.querySelector('#dj-auto-fill');
-    fillBtn.disabled = auto.busy; fillBtn.textContent = auto.busy ? 'Finding songs…' : 'Fill with similar songs';
+  /* ---------------- the auto mix card ---------------- */
+  const STYLE_KEYS = ['crossfade', 'long', 'quick', 'dip', 'off'];
+  const LENGTHS = [4, 6, 8, 12, 15];
+  const SHAPE_POINTS = { same: [3, 3, 3, 3, 3], build: [1, 2, 3, 4, 5], wind: [5, 4, 3, 2, 1], peak: [1, 3, 5, 3, 1] };
+  // a little picture of the fade: the playing song (deck A colour) going out, the next (deck B colour) coming in
+  function curveSvg(style) {
+    const W = 56, H = 26, pts = (which) => Array.from({ length: 29 }, (_, i) => {
+      const p = i / 28;
+      const g = style === 'off' ? { out: p < 0.5 ? 1 : 0, in: p < 0.5 ? 0 : 1 } : MX.fadeGains(style, p);
+      return ((p * W).toFixed(1)) + ',' + ((H - 3 - g[which] * (H - 6)).toFixed(1));
+    }).join(' ');
+    return '<svg class="dj-curve" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><polyline class="o" points="' + pts('out') + '"/><polyline class="i" points="' + pts('in') + '"/></svg>';
   }
-  const label = (e) => (e.kind === 'yt' ? meta(e.id).title : e.kind === 'pc' ? e.item.name : e.file.name);
+  function shapeSvg(k) {
+    const p = SHAPE_POINTS[k].map((v, i) => (2 + i * 7) + ',' + (14 - v * 2.4)).join(' ');
+    return '<svg class="dj-spark" viewBox="0 0 32 16" aria-hidden="true"><polyline points="' + p + '"/></svg>';
+  }
+  const styleLen = (k) => (k === 'off' ? 'Instant' : k === 'crossfade' ? auto.len + ' s' : MX.STYLES[k].length + ' s');
+
+  function render() {
+    const card = UI.root?.querySelector('#dj-auto'); if (!card) return;
+    if (!card.dataset.built) {
+      card.dataset.built = '1';
+      card.innerHTML = '<div class="dj-card-head"><h3>Auto mix</h3>'
+        + '<button class="dj-switch" id="dj-auto-on" role="switch" aria-checked="false" aria-label="Auto mix"><i></i></button></div>'
+        + '<p class="dj-auto-line" id="dj-auto-line"></p>'
+        + '<div class="dj-group"><span class="dj-glabel" id="dj-l-style">Transition</span>'
+        + '<div class="dj-tiles" role="radiogroup" aria-labelledby="dj-l-style">'
+        + STYLE_KEYS.map((k) => '<button class="dj-tile" role="radio" data-style="' + k + '" title="' + styleName(k) + '">' + curveSvg(k) + '<b>' + (k === 'dip' ? 'Fade out/in' : styleName(k)) + '</b><small data-len="' + k + '"></small></button>').join('')
+        + '</div></div>'
+        + '<div class="dj-group" id="dj-len-group"><span class="dj-glabel" id="dj-l-len">Crossfade length</span>'
+        + '<div class="dj-seg" role="radiogroup" aria-labelledby="dj-l-len">' + LENGTHS.map((n) => '<button role="radio" data-len-set="' + n + '">' + n + ' s</button>').join('') + '</div></div>'
+        + '<div class="dj-group"><span class="dj-glabel" id="dj-l-order">Order</span>'
+        + '<div class="dj-seg dj-seg-shape" role="radiogroup" aria-labelledby="dj-l-order">'
+        + SHAPES.map(([k, t]) => '<button role="radio" data-shape="' + k + '">' + shapeSvg(k) + '<span>' + t + '</span></button>').join('') + '</div></div>'
+        + '<button class="dj-fill" id="dj-auto-fill">Fill with similar songs</button>';
+      card.querySelector('#dj-auto-on').onclick = () => (auto.on ? stop() : start());
+      card.addEventListener('click', (ev) => {
+        const st = ev.target.closest('[data-style]'), ln = ev.target.closest('[data-len-set]'), sh = ev.target.closest('[data-shape]');
+        if (st) auto.style = st.dataset.style;
+        else if (ln) auto.len = Number(ln.dataset.lenSet);
+        else if (sh) { auto.shape = sh.dataset.shape; reorder(); }
+        else return;
+        render();
+      });
+      card.querySelector('#dj-auto-fill').onclick = fill;
+    }
+    card.querySelector('#dj-auto-on').setAttribute('aria-checked', String(auto.on));
+    card.classList.toggle('is-on', auto.on);
+    card.querySelectorAll('[data-style]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.style === auto.style)));
+    card.querySelectorAll('[data-len]').forEach((el) => { el.textContent = styleLen(el.dataset.len); });
+    card.querySelectorAll('[data-len-set]').forEach((b) => b.setAttribute('aria-checked', String(Number(b.dataset.lenSet) === auto.len)));
+    card.querySelector('#dj-len-group').hidden = auto.style !== 'crossfade';
+    card.querySelectorAll('[data-shape]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.shape === auto.shape)));
+    const fillBtn = card.querySelector('#dj-auto-fill');
+    fillBtn.disabled = auto.busy; fillBtn.textContent = auto.busy ? 'Finding songs…' : 'Fill with similar songs';
+    status();
+    UI.renderList();
+  }
+  // one line saying what auto mix will do next (also shown in the header while it runs)
+  const clock = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  function status(at) {
+    const line = UI.root?.querySelector('#dj-auto-line'), chip = UI.root?.querySelector('#dj-status');
+    if (!line) return;
+    let text;
+    if (!auto.on) text = 'Plays Up next from the top, blending each song into the next.';
+    else if (auto.t) text = 'Blending into deck ' + other(auto.live) + '…';
+    else if (auto.next === 'loading') text = 'Loading the next song…';
+    else if (!upNext.length && !auto.next) text = 'Last song. Auto mix stops after it.';
+    else if (at != null && auto.live) text = 'Next blend in ' + clock(at - decks[auto.live].engine.time);
+    else text = 'Auto mix is on.';
+    if (line.textContent !== text) line.textContent = text;
+    chip.hidden = !auto.on;
+    const ct = chip.querySelector('span'), c = auto.on ? 'Auto mix: ' + text.charAt(0).toLowerCase() + text.slice(1) : '';
+    if (ct.textContent !== c) ct.textContent = c;
+  }
   const bpmOf = (e) => (e.kind === 'yt' ? knownBpm(e.id) : e.kind === 'pc' ? state.tempo['local:' + e.item.path]?.bpm ?? null : null);
   const liveBpm = () => { const e = auto.live && decks[auto.live].engine; return e?.bpm ? MX.normalizeBpm(e.bpm) : null; };
 
@@ -95,7 +142,7 @@
     for (const d of Object.values(decks)) d.auto = null;
     if (wasFading && auto.live) { decks[other(auto.live)].engine?.pause(); settle(auto.live); }
     DJ.applyGains();
-    if (!quiet) render();
+    if (!quiet) render(); else status();
   }
   // load the next Up next song on a deck; songs that fail to load are skipped
   async function take(side) {
@@ -116,10 +163,11 @@
     if (!auto.on || !auto.live) return;
     const live = decks[auto.live], idle = decks[other(auto.live)], e = live.engine;
     if (!e) return stop();
-    const len = MX.styleLength(auto.style, state.mix.len);
+    const len = MX.styleLength(auto.style, auto.len);
     const dur = e.duration, t = e.time;
     // a cut (or a song too short to blend) hands over right at the end
     const at = (dur > 0 ? MX.blendStart(dur, len) : null) ?? Math.max(0, dur - 0.3);
+    status(at);
     const ended = e.ended || (dur > 0 && !e.playing && t >= dur - 0.5);
 
     if (auto.t?.fading) { // a transition is running

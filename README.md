@@ -69,12 +69,17 @@ Press **DJ mix** in the title bar to open two decks, A and B, with a mixer betwe
 
 **YouTube songs** show their video on the deck and get **Play**, **Cue**, volume and the crossfader. YouTube's player can't change speed or EQ.
 
-**Auto mix**: add songs with **Add to auto mix** in the picker, or press **Fill with similar songs**, then switch **Auto mix** on. The decks take turns through **Up next**:
-- the next song loads on the free deck a few seconds before the mix point
-- two songs from this PC with close tempos are synced first
-- the blend uses the **Style** you pick (the same styles as Mixing, plus **Straight cut**), and the crossfader moves across by itself
-- **Order** sorts Up next by tempo: Same tempo, Build up, Wind down or Peak
-- when Up next is empty, the last song plays out and auto mix switches off
+**Up next** (on the right): add songs with **Add songs…**, **Add to auto mix** in the picker, or **Fill with similar songs**.
+- Drag a song onto deck A or B to load it there, or use its **A** / **B** buttons.
+- Drag songs up and down to change the order.
+
+**Auto mix** (above Up next): switch it on and the decks take turns through Up next.
+- **Transition**: Crossfade, Long blend, Quick mix, Fade out/in or Straight cut. Each button shows its fade curve: deck A's colour going out, deck B's coming in.
+- **Crossfade length**: 4 to 15 seconds.
+- **Order** sorts Up next by tempo: Same tempo, Build up, Wind down or Peak.
+- The next song loads on the free deck a few seconds before the mix point. Two songs from this PC with close tempos are synced first, and the crossfader moves across by itself.
+- A line under the switch (and next to the title) says what happens next, for example "Next blend in 0:35".
+- When Up next is empty, the last song plays out and auto mix switches off.
 
 ## Phone remote
 

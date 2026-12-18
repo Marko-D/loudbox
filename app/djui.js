@@ -21,7 +21,7 @@
       aria-label="Deck ${side} ${label}" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0" title="Drag up or down. Double-click to reset."><i></i></div><small>${label}</small></div>`;
 
   function deckHtml(s) {
-    return `<div class="dj-deck" data-side="${s}">
+    return `<div class="dj-deck" data-side="${s}" data-drop="${s}">
       <div class="dj-pitch"><output data-f="pitchv">0.0%</output>
         <div class="dj-vf"><input type="range" class="dj-vfader" data-ctl="pitch" data-side="${s}" min="-1" max="1" step="0.005" value="0" aria-label="Deck ${s} tempo" title="Tempo ±8%. Double-click to reset."></div>
         <small>Tempo</small></div>
@@ -50,20 +50,30 @@
       <div class="dj-head">
         <button class="dj-icon" id="dj-close" aria-label="Close DJ mix" title="Close (Esc)">${SVG.close}</button>
         <h2>DJ mix</h2>
-        <div class="dj-auto" id="dj-auto"></div>
+        <span class="dj-status" id="dj-status" hidden><i></i><span></span></span>
       </div>
       <div class="dj-waves">
         ${SIDES.map((s) => `<canvas class="dj-wave" data-side="${s}" aria-hidden="true"></canvas>`).join('')}
         <div class="dj-playhead"></div>
       </div>
-      <div class="dj-info">${SIDES.map((s) => `<div class="dj-track" data-side="${s}">
+      <div class="dj-info">${SIDES.map((s) => `<div class="dj-track" data-side="${s}" data-drop="${s}">
           <span class="dj-letter">${s}</span><span class="dj-name" data-f="name">Empty deck</span>
           <span class="dj-bpm" data-f="bpm"></span><span class="dj-left" data-f="left"></span>
           <canvas class="dj-over" data-side="${s}" title="Click to jump"></canvas></div>`).join('')}</div>
+      <div class="dj-console">
       <div class="dj-body">${deckHtml('A')}<div class="dj-mixer">${channel('A')}${channel('B')}</div>${deckHtml('B')}</div>
       <div class="dj-transport">${transport('A')}
         <div class="dj-xf"><input type="range" id="dj-xf" min="-1" max="1" step="0.01" value="${mixer.x}" aria-label="Crossfader: deck A to deck B" title="Double-click to centre"><div class="dj-xf-labels"><span>A</span><span>B</span></div></div>
         ${transport('B')}</div>
+      </div>
+      <aside class="dj-side">
+        <section class="dj-card dj-auto" id="dj-auto" aria-label="Auto mix"></section>
+        <section class="dj-card dj-queue" aria-labelledby="dj-side-title">
+        <div class="dj-side-head"><h3 id="dj-side-title">Up next</h3><span class="dj-side-n" id="dj-side-n"></span>
+          <button class="dj-mini ghost" id="dj-side-clear">Clear</button><button class="dj-mini" data-act="add-next">Add songs…</button></div>
+        <ol class="dj-next" id="dj-next" aria-label="Up next. Drag a song onto deck A or B."></ol>
+        </section>
+      </aside>
       <div class="dj-picker" id="dj-picker" hidden>
         <div class="dj-pk" role="dialog" aria-modal="true" aria-labelledby="dj-pk-title">
           <div class="dj-pk-head"><h3 id="dj-pk-title">Load a song</h3><button class="dj-icon" data-act="pk-close" aria-label="Close">${SVG.close}</button></div>
@@ -74,7 +84,7 @@
         </div>
       </div>`;
     document.body.appendChild(root);
-    wire();
+    wire(); wireList(); renderList();
   }
 
   /* ---------------- controls ---------------- */
@@ -103,7 +113,11 @@
     $$('#dj-close').onclick = close;
     root.addEventListener('click', (ev) => {
       const b = ev.target.closest('[data-act]');
-      if (b) { if (b.dataset.act === 'pk-close') return closePicker(); return act(b.dataset.act, b.dataset.side); }
+      if (b) {
+        if (b.dataset.act === 'pk-close') return closePicker();
+        if (b.dataset.act === 'add-next') return openPicker(decks.A.engine && !decks.B.engine ? 'B' : 'A');
+        return act(b.dataset.act, b.dataset.side);
+      }
       const tab = ev.target.closest('[data-tab]'); if (tab) { pickTab = tab.dataset.tab; renderPicker(); return; }
       if (ev.target.id === 'dj-picker') closePicker(); // click outside the dialog
     });
@@ -250,6 +264,74 @@
     } finally { btn.disabled = false; btn.textContent = 'Load a song'; }
   }
 
+  /* ---------------- Up next list (drag onto a deck, or up and down to reorder) ---------------- */
+  const DRAG = 'application/x-loudbox-next';
+  const entryTitle = (e) => (e.kind === 'yt' ? meta(e.id).title : e.kind === 'pc' ? e.item.name : e.file.name.replace(/\.[^.]+$/, ''));
+  const entryBpm = (e) => (e.kind === 'yt' ? knownBpm(e.id) : e.kind === 'pc' ? state.tempo['local:' + e.item.path]?.bpm ?? null : null);
+  function renderList() {
+    if (!root) return;
+    const n = upNext.length, ol = $$('#dj-next');
+    $$('#dj-side-n').textContent = n ? n + (n > 1 ? ' songs' : ' song') : '';
+    $$('#dj-side-clear').hidden = !n;
+    ol.innerHTML = n ? upNext.map((e, i) => {
+      const bpm = entryBpm(e);
+      const sub = [e.kind === 'yt' ? 'YouTube' : 'This PC', bpm ? Math.round(bpm) + ' BPM' : ''].filter(Boolean).join(', ');
+      return '<li class="dj-nx" draggable="true" data-i="' + i + '" title="Drag onto deck A or B">'
+        + '<span class="dj-grip" aria-hidden="true"></span>'
+        + '<div class="dj-row-t"><b>' + esc(entryTitle(e)) + '</b><small>' + esc(sub) + '</small></div>'
+        + '<button class="dj-mini dj-to" data-load="A" aria-label="Load on deck A">A</button>'
+        + '<button class="dj-mini dj-to" data-load="B" aria-label="Load on deck B">B</button>'
+        + '<button class="dj-x" data-del aria-label="Remove from Up next">' + SVG.close + '</button></li>';
+    }).join('') : '<li class="dj-empty">No songs yet. Press <b>Fill with similar songs</b>, or <b>Add songs…</b>. Then drag a song onto deck A or B, or let auto mix play them from the top.</li>';
+  }
+  const listChanged = () => { window.LoudboxDJAuto?.render(); renderList(); };
+  function takeEntry(i, side) {
+    const [entry] = upNext.splice(i, 1); if (!entry) return;
+    listChanged();
+    loadEntry(side, entry);
+  }
+  function wireList() {
+    const ol = $$('#dj-next');
+    $$('#dj-side-clear').onclick = () => { upNext.length = 0; listChanged(); };
+    ol.addEventListener('click', (ev) => {
+      const li = ev.target.closest('.dj-nx'); if (!li) return;
+      const i = Number(li.dataset.i), b = ev.target.closest('[data-load]');
+      if (b) return takeEntry(i, b.dataset.load);
+      if (ev.target.closest('[data-del]')) { upNext.splice(i, 1); listChanged(); }
+    });
+    ol.addEventListener('dragstart', (ev) => {
+      const li = ev.target.closest('.dj-nx'); if (!li) return;
+      ev.dataTransfer.setData(DRAG, li.dataset.i); ev.dataTransfer.effectAllowed = 'move';
+      li.classList.add('dragging'); root.classList.add('dj-dragging');
+    });
+    const clear = () => {
+      root.classList.remove('dj-dragging');
+      root.querySelectorAll('.drop-on, .dragging, .drop-before').forEach((el) => el.classList.remove('drop-on', 'dragging', 'drop-before'));
+    };
+    ol.addEventListener('dragend', clear);
+    root.addEventListener('dragover', (ev) => {
+      if (!ev.dataTransfer.types.includes(DRAG)) return;
+      const zone = ev.target.closest('[data-drop]'), row = ev.target.closest('.dj-nx');
+      if (!zone && !row) return;
+      ev.preventDefault(); ev.dataTransfer.dropEffect = 'move';
+      root.querySelectorAll('.drop-on, .drop-before').forEach((el) => el.classList.remove('drop-on', 'drop-before'));
+      if (zone) root.querySelectorAll('[data-drop="' + zone.dataset.drop + '"]').forEach((el) => el.classList.add('drop-on'));
+      else row.classList.add('drop-before');
+    });
+    root.addEventListener('drop', (ev) => {
+      if (!ev.dataTransfer.types.includes(DRAG)) return;
+      ev.preventDefault();
+      const i = Number(ev.dataTransfer.getData(DRAG)), zone = ev.target.closest('[data-drop]'), row = ev.target.closest('.dj-nx');
+      clear();
+      if (zone) return takeEntry(i, zone.dataset.drop);
+      if (row) { // move the song to just before the row it was dropped on
+        const to = Number(row.dataset.i); if (to === i) return;
+        const [e] = upNext.splice(i, 1); upNext.splice(to > i ? to - 1 : to, 0, e);
+        listChanged();
+      }
+    });
+  }
+
   /* ---------------- drawing ---------------- */
   const dpr = () => window.devicePixelRatio || 1;
   function sizeCanvases() {
@@ -260,7 +342,9 @@
   function drawWave(c, d, color) {
     const g = c.getContext('2d'), W = c.width, H = c.height, e = d.engine;
     g.clearRect(0, 0, W, H);
-    const note = (t) => { g.fillStyle = css('--muted'); g.font = `${13 * dpr()}px ${css('--body')}`; g.textAlign = 'left'; g.fillText(t, 16 * dpr(), H / 2 + 4 * dpr()); };
+    const note = (t) => { g.fillStyle = css('--muted'); g.font = `${13 * dpr()}px ${css('--body')}`; g.textAlign = 'left'; g.fillText(t, 30 * dpr(), H / 2 + 4 * dpr()); };
+    g.fillStyle = color; g.globalAlpha = 0.9; g.font = `800 ${12 * dpr()}px ${css('--display')}`; g.textAlign = 'left';
+    g.fillText(d.side, 10 * dpr(), 18 * dpr()); g.globalAlpha = 1;
     if (!e) return note(`Load a song on deck ${d.side}`);
     if (e.kind !== 'local' || !e.peaks) return note('YouTube songs have no waveform. Volume and crossfader still work.');
     const span = 8 * e.rate, t0 = e.time - span / 2, pps = 150, perX = (span * pps) / W, mid = H / 2;
@@ -361,6 +445,6 @@
   const toggle = () => (isOpen ? close() : open());
 
   const refreshPitch = (side) => { root.querySelector(`[data-ctl="pitch"][data-side="${side}"]`).value = decks[side].pitch; };
-  window.LoudboxDJUI = { open, close, toggle, loadEntry, upNext, refreshPitch, get isOpen() { return isOpen; }, get root() { return root; } };
+  window.LoudboxDJUI = { open, close, toggle, loadEntry, upNext, refreshPitch, renderList, get isOpen() { return isOpen; }, get root() { return root; } };
   $('#tb-dj')?.addEventListener('click', toggle);
 })();
