@@ -23,6 +23,7 @@
       "electron-preload.js",
       "youtube.js",
       "deezer.js",
+      "djfiles.js",
       "remote.js",
       "app/**/*",
       "package.json"

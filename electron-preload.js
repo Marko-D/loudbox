@@ -1,4 +1,5 @@
-// Bridge between the page and the window: custom title bar buttons, pin-on-top and the phone remote.
+// Bridge between the page and the window: custom title bar buttons, pin-on-top, the phone remote
+// and the DJ screen's songs from this PC.
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('loudboxWin', {
@@ -18,4 +19,11 @@ contextBridge.exposeInMainWorld('loudboxRemote', {
   publish: (state) => ipcRenderer.send('remote:state', state),
   onCommand: (cb) => ipcRenderer.on('remote:cmd', (_e, cmd) => cb(cmd)),
   onClients: (cb) => ipcRenderer.on('remote:clients', (_e, n) => cb(n)),
+});
+
+contextBridge.exposeInMainWorld('loudboxDJ', {
+  pick: () => ipcRenderer.invoke('dj:pick'),
+  list: () => ipcRenderer.invoke('dj:list'),
+  remove: (p) => ipcRenderer.invoke('dj:remove', p),
+  read: (p) => ipcRenderer.invoke('dj:read', p),
 });

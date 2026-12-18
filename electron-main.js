@@ -1,6 +1,7 @@
 // Loudbox desktop app (Electron). Serves the app folder on 127.0.0.1 because
 // YouTube's embedded player refuses to play from file:// pages.
-const { app, BrowserWindow, shell, Menu, ipcMain, screen, session, desktopCapturer } = require('electron');
+const { app, BrowserWindow, shell, Menu, ipcMain, screen, session, desktopCapturer, dialog } = require('electron');
+const { createLocalLibrary, AUDIO } = require('./djfiles');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -138,6 +139,24 @@ ipcMain.handle('remote:enable', async () => {
   }
 });
 ipcMain.handle('remote:disable', async () => { remoteInfo = null; await remote.stop(); });
+/* ---- DJ screen: songs from this PC (only files picked in the dialog can be read) ---- */
+let localLib;
+const lib = () => (localLib ||= createLocalLibrary(path.join(app.getPath('userData'), 'dj-local.json')));
+ipcMain.handle('dj:pick', async () => {
+  const r = await dialog.showOpenDialog(win, {
+    title: 'Add songs from this PC',
+    properties: ['openFile', 'multiSelections'],
+    filters: [{ name: 'Audio', extensions: AUDIO.map((e) => e.slice(1)) }],
+  });
+  return r.canceled ? [] : lib().add(r.filePaths);
+});
+ipcMain.handle('dj:list', () => lib().list());
+ipcMain.handle('dj:remove', (_e, p) => { lib().remove(p); });
+ipcMain.handle('dj:read', async (_e, p) => {
+  try { const b = await lib().read(p); return { ok: true, data: b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; }
+  catch (e) { return { ok: false, error: e.message }; }
+});
+
 ipcMain.handle('remote:status', () => (remoteInfo ? { on: true, ...remoteInfo, clients: remote.clientCount() } : { on: false, clients: 0 }));
 ipcMain.on('remote:state', (_e, state) => { if (remoteInfo) remote.publish(state); });
 app.on('before-quit', () => { remote.stop(); });
