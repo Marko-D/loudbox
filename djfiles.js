@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 
 const AUDIO = ['.mp3', '.wav', '.flac', '.m4a', '.aac', '.ogg', '.opus'];
-const MAX_BYTES = 300 * 1024 * 1024;
+const MAX_BYTES = 100 * 1024 * 1024; // the page decodes the whole file for its waveform
 const key = (p) => path.resolve(p).toLowerCase(); // Windows paths ignore case
 
 function createLocalLibrary(storeFile) {

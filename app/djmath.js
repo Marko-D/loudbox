@@ -57,7 +57,8 @@
     let seekTo = slave.phase + (beatsIn + (mFrac + 1) % 1) * period;
     if (seekTo - slave.time > period / 2) seekTo -= period;
     if (slave.time - seekTo > period / 2) seekTo += period;
-    return { rate, seekTo: Math.max(0, seekTo) };
+    while (seekTo < 0) seekTo += period; // a whole beat later, never off the grid
+    return { rate, seekTo };
   }
 
   // waveform: loudest sample in each block of `perPeak` samples

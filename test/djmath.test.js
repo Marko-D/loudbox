@@ -54,3 +54,10 @@ test('autoX glides the crossfader from the playing side to the other', () => {
   assert.equal(D.autoX('B', 0.25), 0.5);
   assert.equal(D.autoX('B', 2), -1); // clamped
 });
+
+test('syncPlan lines up the beat for a deck still at 0:00 (never clamps off the grid)', () => {
+  const m = { bpm: 120, rate: 1, time: 10.25, phase: 0 }, s = { bpm: 120, time: 0, phase: 0.1 };
+  const p = D.syncPlan(m, s);
+  assert.ok(p.seekTo >= 0);
+  near(frac((p.seekTo - s.phase) * s.bpm / 60), frac((m.time - m.phase) * m.bpm / 60), 1e-6);
+});

@@ -43,3 +43,7 @@ test('remove forgets a file', () => {
   lib.add([t.song]); lib.remove(t.song);
   assert.equal(createLocalLibrary(t.store).list().length, 0);
 });
+
+test('the size limit is 100 MB, so a decoded file fits in memory', () => {
+  assert.equal(require('../djfiles.js').MAX_BYTES, 100 * 1024 * 1024);
+});

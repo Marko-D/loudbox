@@ -156,8 +156,11 @@
     window.addEventListener('keydown', (ev) => {
       if (!isOpen) return;
       if (ev.key === 'Escape') { ev.preventDefault(); ev.stopImmediatePropagation(); return $$('#dj-picker').hidden ? close() : closePicker(); }
-      if (!/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName) && !ev.target.isContentEditable) ev.stopImmediatePropagation();
     }, true);
+    // the normal player's shortcuts (handled on window/document) are off while this screen is open;
+    // keys inside the screen still reach its own controls first
+    root.addEventListener('keydown', (ev) => { if (!/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName)) ev.stopPropagation(); });
+    document.addEventListener('keydown', (ev) => { if (isOpen && !ev.target.closest?.('.titlebar, #dj') && !/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName)) ev.stopImmediatePropagation(); }, true);
   }
 
   /* ---------------- song picker ---------------- */
@@ -235,7 +238,6 @@
     btn.textContent = 'Loading…'; btn.disabled = true;
     const ytBox = () => field(side, 'video');
     try {
-      decks[side].engine?.pause();
       if (entry.kind === 'yt') await DJ.loadYouTube(side, entry.id, ytBox);
       else if (entry.kind === 'pc') await DJ.loadLocal(side, entry.item, ytBox);
       else await DJ.loadFile(side, entry.file, ytBox);

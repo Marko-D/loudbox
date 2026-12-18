@@ -119,7 +119,7 @@
     const len = MX.styleLength(auto.style, state.mix.len);
     const dur = e.duration, t = e.time;
     // a cut (or a song too short to blend) hands over right at the end
-    const at = (dur > 0 && MX.blendStart(dur, len)) ?? Math.max(0, dur - 0.3);
+    const at = (dur > 0 ? MX.blendStart(dur, len) : null) ?? Math.max(0, dur - 0.3);
     const ended = e.ended || (dur > 0 && !e.playing && t >= dur - 0.5);
 
     if (auto.t?.fading) { // a transition is running
@@ -132,7 +132,7 @@
       return;
     }
     // load the next song shortly before the mix point
-    if (!auto.next && upNext.length && dur > 0 && t >= at - PRELOAD) {
+    if (!auto.next && upNext.length && ((dur > 0 && t >= at - PRELOAD) || ended)) { // (a song that can't play counts as ended)
       auto.next = 'loading';
       const ok = await take(idle.side);
       if (!auto.on) return;

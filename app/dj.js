@@ -17,6 +17,7 @@
   }
 
   const PEAKS_PER_SEC = 150;
+  const ANALYSIS_RATE = 11025; // the waveform and beat finder need no more; a 40-minute file stays near 200 MB decoded
 
   // A song from this PC: <audio> → low → mid → high → volume → meter → speakers
   class LocalDeck {
@@ -35,33 +36,40 @@
       this.buf = new Float32Array(this.meter.fftSize);
       this.cuePoint = 0; this.rate = 1; this.bpm = null; this.phase = 0; this.peaks = null; this.url = null;
     }
-    // decode for the waveform and the beat grid, then play from a blob URL
-    async load(bytes, key) {
-      const c = audio();
-      const decoded = await c.decodeAudioData(bytes.slice(0));
+    // Decode for the waveform and the beat grid, and check the file plays. Changes nothing on the deck:
+    // a file that fails here leaves the current song playing. Analysis runs at a low sample rate to save memory.
+    async prepare(bytes) {
+      const decoded = await new OfflineAudioContext(1, 1, ANALYSIS_RATE).decodeAudioData(bytes.slice(0));
       const sr = decoded.sampleRate, ch0 = decoded.getChannelData(0);
       let mono = ch0;
       if (decoded.numberOfChannels > 1) {
         const ch1 = decoded.getChannelData(1); mono = new Float32Array(ch0.length);
         for (let i = 0; i < ch0.length; i++) mono[i] = (ch0[i] + ch1[i]) / 2;
       }
-      this.peaks = DM.peaks(mono, Math.round(sr / PEAKS_PER_SEC));
+      const peaks = DM.peaks(mono, Math.max(1, Math.round(sr / PEAKS_PER_SEC)));
       // tempo from up to 60 s in the middle of the song; the beat grid from the same stretch
-      const hop = 512, a = Math.max(0, Math.floor(mono.length / 2 - 30 * sr)), b = Math.min(mono.length, a + 60 * sr);
+      const hop = 128, a = Math.max(0, Math.floor(mono.length / 2 - 30 * sr)), b = Math.min(mono.length, a + 60 * sr);
       const env = DM.envelope(mono.subarray(a, b), hop);
       // (always measured: the file is right here, and an exact tempo is what makes sync hold)
       const on = DM.onsets(env), rough = MX.estimateBpm(Array.from(env), hop / sr);
-      this.bpm = rough ? DM.refineBpm(on, hop / sr, rough) : null;
-      this.phase = 0;
-      if (this.bpm) {
-        this.phase = ((a / sr) + DM.beatPhase(on, hop / sr, this.bpm)) % (60 / this.bpm);
-        state.tempo[key] = { bpm: this.bpm, src: 'file', at: Date.now() }; save();
-      }
+      const bpm = rough ? DM.refineBpm(on, hop / sr, rough) : null;
+      const phase = bpm ? ((a / sr) + DM.beatPhase(on, hop / sr, bpm)) % (60 / bpm) : 0;
+      const url = URL.createObjectURL(new Blob([bytes]));
+      const probe = new Audio();
+      try { await new Promise((res, rej) => { probe.onloadedmetadata = res; probe.onerror = () => rej(new Error('cannot play')); probe.src = url; }); }
+      catch (e) { URL.revokeObjectURL(url); throw e; }
+      finally { probe.removeAttribute('src'); }
+      return { peaks, bpm, phase, url };
+    }
+    // swap the prepared song in
+    async commit(p, key) {
+      this.pause();
       if (this.url) URL.revokeObjectURL(this.url);
-      this.url = URL.createObjectURL(new Blob([bytes]));
-      this.el.src = this.url;
-      await new Promise((res, rej) => { this.el.onloadedmetadata = res; this.el.onerror = () => rej(new Error('cannot play')); });
-      this.cuePoint = 0; this.setRate(1);
+      Object.assign(this, { peaks: p.peaks, bpm: p.bpm, phase: p.phase, url: p.url, cuePoint: 0 });
+      if (p.bpm) { state.tempo[key] = { bpm: p.bpm, src: 'file', at: Date.now() }; save(); }
+      this.el.src = p.url;
+      await new Promise((res) => { this.el.onloadedmetadata = res; this.el.onerror = res; });
+      this.setRate(1);
     }
     play() { audio(); return this.el.play().catch(() => {}); }
     pause() { this.el.pause(); }
@@ -87,27 +95,39 @@
       this.kind = 'yt'; this.box = box; this.player = null; this.ready = null;
       this.cuePoint = 0; this.rate = 1; this.bpm = null; this.phase = 0; this.peaks = null;
     }
-    load(id) {
+    async load(id) {
       this.bpm = knownBpm(id);
       if (!this.bpm) tempoOf(id).then((b) => { if (this.id === id) this.bpm = b; });
-      this.id = id; this.cuePoint = 0;
+      this.id = id; this.cuePoint = 0; this.failed = false;
+      if (typeof YT === 'undefined' || !YT.Player) throw new Error('YouTube isn’t available. Check your internet connection.');
       if (!this.player) {
         const holder = document.createElement('div'); this.box.appendChild(holder);
         this.ready = new Promise((res) => {
           this.player = new YT.Player(holder, {
-            width: '100%', height: '100%', videoId: id,
+            width: '100%', height: '100%',
             playerVars: { autoplay: 0, controls: 0, disablekb: 1, modestbranding: 1, rel: 0, playsinline: 1, origin: location.origin },
-            events: { onReady: () => res(), onError: () => toast('This YouTube song can’t be played here') },
+            events: {
+              onReady: () => res(),
+              onStateChange: (e) => { if (e.data === 5 || e.data === 1) this.waiting?.res(); },
+              onError: () => { this.failed = true; if (this.waiting) this.waiting.rej(); else toast('This YouTube song can’t be played here'); },
+            },
           });
         });
-        return this.ready;
       }
-      return this.ready.then(() => this.player.cueVideoById(id));
+      await Promise.race([this.ready, new Promise((_, rej) => setTimeout(() => rej(new Error('YouTube didn’t respond. Try again.')), 15000))]);
+      try {
+        await new Promise((res, rej) => {
+          const timer = setTimeout(() => rej(), 10000);
+          this.waiting = { res: () => { clearTimeout(timer); res(); }, rej: () => { clearTimeout(timer); rej(); } };
+          this.player.cueVideoById(id);
+        });
+      } catch { this.failed = true; throw new Error('This YouTube song can’t be played here'); }
+      finally { this.waiting = null; }
     }
     play() { this.ready?.then(() => this.player.playVideo()); }
     pause() { this.player?.pauseVideo?.(); }
     get playing() { const s = this.player?.getPlayerState?.(); return s === 1 || s === 3; }
-    get ended() { return this.player?.getPlayerState?.() === 0; }
+    get ended() { return this.failed || this.player?.getPlayerState?.() === 0; }
     get time() { return this.player?.getCurrentTime?.() || 0; }
     get duration() { return this.player?.getDuration?.() || 0; }
     seek(t) { this.player?.seekTo?.(Math.max(0, t), true); }
@@ -134,41 +154,42 @@
     }
   }
 
-  function useEngine(d, kind, ytBox) {
-    if (d.engine && d.engine.kind !== kind) d.engine.unload();
-    if (kind === 'local') d.engine = d.local ||= new LocalDeck();
-    else d.engine = d.yt ||= new YtDeck(ytBox());
-    return d.engine;
+  const BAD_FILE = 'Can’t play that file. Try an MP3, WAV, FLAC, M4A or OGG.';
+  // put a prepared PC song on a deck (nothing changes on the deck until the file is known to play)
+  async function useLocal(d, bytes, key, title, ytBox) {
+    const eng = d.local ||= new LocalDeck();
+    let p;
+    try { p = await eng.prepare(bytes); } catch { throw new Error(BAD_FILE); }
+    if (d.engine && d.engine !== eng) d.engine.pause();
+    d.engine = eng;
+    await eng.commit(p, key);
+    Object.assign(d, { title, key, pitch: 0 });
+    applyEq(d); applyGains();
   }
-
   // load a song from this PC onto a deck
   async function loadLocal(side, item, ytBox) {
-    const d = decks[side];
     if (!window.loudboxDJ) throw new Error('Songs from this PC need the Loudbox app');
     const r = await window.loudboxDJ.read(item.path);
-    if (!r.ok) throw new Error(r.error === 'not found' ? 'File not found. It was moved or deleted.' : r.error === 'too big' ? 'That file is too big' : 'Can’t open that file');
-    const eng = useEngine(d, 'local', ytBox);
-    eng.pause();
-    try { await eng.load(r.data, 'local:' + item.path); }
-    catch { if (!eng.url) d.engine = null; throw new Error('Can’t play that file. Try an MP3, WAV, FLAC, M4A or OGG.'); } // a song already on the deck stays
-    Object.assign(d, { title: item.name, key: 'local:' + item.path, pitch: 0 });
-    applyEq(d); applyGains();
+    if (!r.ok) throw new Error(r.error === 'not found' ? 'File not found. It was moved or deleted.' : r.error === 'too big' ? 'That file is too big (100 MB at most)' : 'Can’t open that file');
+    await useLocal(decks[side], r.data, 'local:' + item.path, item.name, ytBox);
   }
   // load a file chosen in the browser version (kept for this session only)
   async function loadFile(side, file, ytBox) {
-    const d = decks[side];
-    const eng = useEngine(d, 'local', ytBox);
-    eng.pause();
-    const key = 'file:' + file.name + ':' + file.size;
-    try { await eng.load(await file.arrayBuffer(), key); }
-    catch { if (!eng.url) d.engine = null; throw new Error('Can’t play that file. Try an MP3, WAV, FLAC, M4A or OGG.'); } // a song already on the deck stays
-    Object.assign(d, { title: file.name.replace(/\.[^.]+$/, ''), key, pitch: 0 });
-    applyEq(d); applyGains();
+    if (file.size > 100 * 1024 * 1024) throw new Error('That file is too big (100 MB at most)');
+    await useLocal(decks[side], await file.arrayBuffer(), 'file:' + file.name + ':' + file.size, file.name.replace(/\.[^.]+$/, ''), ytBox);
   }
   async function loadYouTube(side, id, ytBox) {
-    const d = decks[side];
-    const eng = useEngine(d, 'yt', ytBox);
-    await eng.load(id);
+    const d = decks[side], prev = d.engine;
+    const eng = d.yt ||= new YtDeck(ytBox());
+    if (prev === eng) prev.pause();
+    try { await eng.load(id); }
+    catch (e) {
+      if (prev && prev !== eng) d.engine = prev;                       // the PC song stays on the deck
+      else if (prev === eng) { d.engine = null; d.title = ''; d.key = ''; } // the old video was replaced
+      throw e;
+    }
+    if (prev && prev !== eng) prev.pause();
+    d.engine = eng;
     Object.assign(d, { title: meta(id).title, key: id, pitch: 0 });
     applyGains();
   }
