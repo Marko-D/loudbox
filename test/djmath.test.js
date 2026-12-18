@@ -45,3 +45,12 @@ test('refineBpm sharpens a rough tempo to within 0.05 BPM', () => {
   const b = D.refineBpm(on, hop, 124.5);
   assert.ok(Math.abs(b - 124) <= 0.05, 'got ' + b);
 });
+
+test('autoX glides the crossfader from the playing side to the other', () => {
+  assert.equal(D.autoX('A', 0), -1);
+  assert.equal(D.autoX('A', 1), 1);
+  assert.equal(D.autoX('A', 0.5), 0);
+  assert.equal(D.autoX('B', 0), 1);
+  assert.equal(D.autoX('B', 0.25), 0.5);
+  assert.equal(D.autoX('B', 2), -1); // clamped
+});

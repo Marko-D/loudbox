@@ -89,7 +89,13 @@
     return out;
   }
 
-  const api = { refineBpm, xfadeGains, eqDb, pitchRate, PITCH_RANGE, beatPhase, syncPlan, peaks, envelope, onsets };
+  // auto mix: crossfader position p (0..1) of the way from the playing side to the other
+  function autoX(from, p) {
+    p = Math.max(0, Math.min(1, Number(p) || 0));
+    return from === 'A' ? -1 + 2 * p : 1 - 2 * p;
+  }
+
+  const api = { autoX, refineBpm, xfadeGains, eqDb, pitchRate, PITCH_RANGE, beatPhase, syncPlan, peaks, envelope, onsets };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.LoudboxDJMath = api;
 })(this);

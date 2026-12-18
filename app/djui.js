@@ -258,7 +258,7 @@
   function drawWave(c, d, color) {
     const g = c.getContext('2d'), W = c.width, H = c.height, e = d.engine;
     g.clearRect(0, 0, W, H);
-    const note = (t) => { g.fillStyle = css('--muted'); g.font = `${13 * dpr()}px ${css('--body')}`; g.textAlign = 'center'; g.fillText(t, W / 2, H / 2 + 4 * dpr()); };
+    const note = (t) => { g.fillStyle = css('--muted'); g.font = `${13 * dpr()}px ${css('--body')}`; g.textAlign = 'left'; g.fillText(t, 16 * dpr(), H / 2 + 4 * dpr()); };
     if (!e) return note(`Load a song on deck ${d.side}`);
     if (e.kind !== 'local' || !e.peaks) return note('YouTube songs have no waveform. Volume and crossfader still work.');
     const span = 8 * e.rate, t0 = e.time - span / 2, pps = 150, perX = (span * pps) / W, mid = H / 2;
@@ -358,6 +358,7 @@
   }
   const toggle = () => (isOpen ? close() : open());
 
-  window.LoudboxDJUI = { open, close, toggle, loadEntry, upNext, get isOpen() { return isOpen; }, get root() { return root; } };
+  const refreshPitch = (side) => { root.querySelector(`[data-ctl="pitch"][data-side="${side}"]`).value = decks[side].pitch; };
+  window.LoudboxDJUI = { open, close, toggle, loadEntry, upNext, refreshPitch, get isOpen() { return isOpen; }, get root() { return root; } };
   $('#tb-dj')?.addEventListener('click', toggle);
 })();

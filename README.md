@@ -51,6 +51,31 @@ Turn on **Mixing** in the Queue page and pick a style:
 
 Mixing blends songs; it doesn't beat-match. YouTube's player can't change a song's speed finely enough to line up beats.
 
+## DJ screen
+
+Press **DJ mix** in the title bar to open two decks, A and B, with a mixer between them. Press **Esc** or **×** to go back to the normal player.
+
+**Loading songs**: each deck's **Load a song** button opens a picker:
+- **Search**: songs on YouTube
+- **Library**: your saved songs
+- **This PC**: music files on your computer (MP3, WAV, FLAC, M4A, AAC, OGG, Opus). Choose **Add songs from this PC…** once and Loudbox remembers them. It can open only the files you added.
+
+**Songs from this PC** get the full DJ controls:
+- a scrolling waveform with beat lines, and the song's tempo, worked out from the file
+- **Tempo** slider (±8%) and **Sync**, which matches the other deck's tempo and lines up the beats
+- **High / Mid / Low** EQ knobs, a volume fader and a level meter
+- **Cue**: while paused, sets the cue point; while playing, jumps back to it
+- drag the platter to nudge the song forwards or back
+
+**YouTube songs** show their video on the deck and get **Play**, **Cue**, volume and the crossfader. YouTube's player can't change speed or EQ.
+
+**Auto mix**: add songs with **Add to auto mix** in the picker, or press **Fill with similar songs**, then switch **Auto mix** on. The decks take turns through **Up next**:
+- the next song loads on the free deck a few seconds before the mix point
+- two songs from this PC with close tempos are synced first
+- the blend uses the **Style** you pick (the same styles as Mixing, plus **Straight cut**), and the crossfader moves across by itself
+- **Order** sorts Up next by tempo: Same tempo, Build up, Wind down or Peak
+- when Up next is empty, the last song plays out and auto mix switches off
+
 ## Phone remote
 
 1. In Loudbox, click the **phone icon** in the title bar and turn on **Control Loudbox from your phone**.

@@ -66,6 +66,7 @@
     play() { audio(); return this.el.play().catch(() => {}); }
     pause() { this.el.pause(); }
     get playing() { return !this.el.paused; }
+    get ended() { return this.el.ended; }
     get time() { return this.el.currentTime || 0; }
     get duration() { return Number.isFinite(this.el.duration) ? this.el.duration : 0; }
     seek(t) { this.el.currentTime = Math.max(0, Math.min(this.duration || 0, t)); }
@@ -106,6 +107,7 @@
     play() { this.ready?.then(() => this.player.playVideo()); }
     pause() { this.player?.pauseVideo?.(); }
     get playing() { const s = this.player?.getPlayerState?.(); return s === 1 || s === 3; }
+    get ended() { return this.player?.getPlayerState?.() === 0; }
     get time() { return this.player?.getCurrentTime?.() || 0; }
     get duration() { return this.player?.getDuration?.() || 0; }
     seek(t) { this.player?.seekTo?.(Math.max(0, t), true); }
