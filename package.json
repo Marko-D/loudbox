@@ -50,5 +50,8 @@
   },
   "allowScripts": {
     "electron@33.2.1": true
+  },
+  "dependencies": {
+    "qrcode-generator": "^2.0.4"
   }
 }

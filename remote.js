@@ -7,6 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
+const qrcode = require('qrcode-generator');
 
 const FIRST_PORT = 47171;
 const LAST_PORT = 47181;
@@ -46,6 +47,17 @@ function validateCommand(body) {
     return { type, song: { id: s.id, title: String(s.title || '').slice(0, 300), author: String(s.author || '').slice(0, 200) } };
   }
   return null;
+}
+
+// QR code as an SVG, made on this PC (no online service sees the secret key).
+function qrSvg(text) {
+  const qr = qrcode(0, 'M');
+  qr.addData(text);
+  qr.make();
+  const n = qr.getModuleCount(), q = 4, size = n + q * 2;
+  let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + q} ${r + q}h1v1h-1z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges"><rect width="${size}" height="${size}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
 }
 
 function createRemoteServer({ appDir, handleApi, onCommand, onClientsChange = () => {}, host, port = FIRST_PORT }) {
@@ -148,4 +160,4 @@ function createRemoteServer({ appDir, handleApi, onCommand, onClientsChange = ()
   };
 }
 
-module.exports = { lanAddress, validateCommand, createRemoteServer };
+module.exports = { lanAddress, validateCommand, createRemoteServer, qrSvg };

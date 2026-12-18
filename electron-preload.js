@@ -1,4 +1,4 @@
-// Bridge between the page and the window: custom title bar buttons and pin-on-top.
+// Bridge between the page and the window: custom title bar buttons, pin-on-top and the phone remote.
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('loudboxWin', {
@@ -10,3 +10,12 @@ contextBridge.exposeInMainWorld('loudboxWin', {
   onState: (cb) => ipcRenderer.on('win:state', (_e, s) => cb(s)),
 });
 
+
+contextBridge.exposeInMainWorld('loudboxRemote', {
+  enable: () => ipcRenderer.invoke('remote:enable'),
+  disable: () => ipcRenderer.invoke('remote:disable'),
+  status: () => ipcRenderer.invoke('remote:status'),
+  publish: (state) => ipcRenderer.send('remote:state', state),
+  onCommand: (cb) => ipcRenderer.on('remote:cmd', (_e, cmd) => cb(cmd)),
+  onClients: (cb) => ipcRenderer.on('remote:clients', (_e, n) => cb(n)),
+});

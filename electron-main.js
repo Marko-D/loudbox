@@ -5,6 +5,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { handleApi } = require('./youtube');
+const { createRemoteServer, qrSvg } = require('./remote');
 
 const ROOT = path.join(__dirname, 'app');
 const TYPES = {
@@ -116,6 +117,30 @@ ipcMain.handle('win:toggle-pin', () => {
   return winState();
 });
 ipcMain.handle('win:state', () => winState());
+
+/* ---- phone remote: off until turned on, and off again on every start ---- */
+const toPage = (channel, data) => { if (win && !win.isDestroyed()) win.webContents.send(channel, data); };
+const remote = createRemoteServer({
+  appDir: ROOT,
+  handleApi,
+  onCommand: (cmd) => toPage('remote:cmd', cmd),
+  onClientsChange: (n) => toPage('remote:clients', n),
+});
+let remoteInfo = null; // { url, qr } while on
+ipcMain.handle('remote:enable', async () => {
+  try {
+    const { url } = await remote.start();
+    remoteInfo = { url, qr: qrSvg(url) };
+    return { ok: true, ...remoteInfo, clients: remote.clientCount() };
+  } catch (e) {
+    remoteInfo = null;
+    return { ok: false, error: e.code === 'EADDRINUSE' ? 'The remote’s network ports are busy. Close other copies of Loudbox and try again.' : e.message || 'Could not turn on the phone remote.' };
+  }
+});
+ipcMain.handle('remote:disable', async () => { remoteInfo = null; await remote.stop(); });
+ipcMain.handle('remote:status', () => (remoteInfo ? { on: true, ...remoteInfo, clients: remote.clientCount() } : { on: false, clients: 0 }));
+ipcMain.on('remote:state', (_e, state) => { if (remoteInfo) remote.publish(state); });
+app.on('before-quit', () => { remote.stop(); });
 
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 app.whenReady().then(createWindow);

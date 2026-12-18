@@ -143,3 +143,10 @@ test('after stopping, nothing listens', async (t) => {
   await assert.rejects(req(url), /ECONNREFUSED/);
   assert.equal(server.token, null);
 });
+
+test('qrSvg makes an SVG for the remote link', () => {
+  const { qrSvg } = require('../remote');
+  const svg = qrSvg('http://192.168.1.20:47171/remote?k=' + 'a'.repeat(64));
+  assert.match(svg, /^<svg/);
+  assert.match(svg, /viewBox/);
+});
