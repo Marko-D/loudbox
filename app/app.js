@@ -75,6 +75,8 @@ const save = () => {
 
 let view = { name: 'home' };
 let player = null, playerReady = false, isPlaying = false, seeking = false;
+const RM = window.loudboxRemote; // phone remote bridge, desktop app only
+let remoteOn = false, remoteClients = 0, lastRemoteTick = 0;
 
 /* ---------------- YouTube link parsing ---------------- */
 function parseYouTube(text) {
@@ -490,6 +492,7 @@ setInterval(() => {
   if ('mediaSession' in navigator && dur && isPlaying) {
     try { navigator.mediaSession.setPositionState({ duration: dur, position: Math.min(cur, dur), playbackRate: 1 }); } catch {}
   }
+  if (isPlaying && Date.now() - lastRemoteTick > 1000) { lastRemoteTick = Date.now(); publishRemote(); }
 }, 250);
 
 /* ---------------- now playing UI ---------------- */
@@ -501,6 +504,7 @@ function updatePlayState() {
   if ('mediaSession' in navigator) navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
   const s = state.songs[currentId()];
   document.title = s && isPlaying ? `${s.title} · Loudbox` : 'Loudbox';
+  publishRemote();
 }
 function updateControls() {
   $('#btn-shuffle').classList.toggle('on', state.shuffle);
@@ -510,6 +514,7 @@ function updateControls() {
   vol.value = state.muted ? 0 : state.volume;
   vol.style.setProperty('--p', vol.value + '%');
   $('#btn-mute').innerHTML = state.muted || state.volume === 0 ? ICON.mute : ICON.vol;
+  publishRemote();
 }
 function updateNowPlaying() {
   const id = currentId();
@@ -1062,6 +1067,98 @@ if (W) {
   W.getState().then(applyWinState);
 }
 else $('#get-app').hidden = false;
+
+/* ---------------- phone remote (desktop app only) ----------------
+   Off on every start. While on, phones on the same Wi-Fi get the player state
+   and send commands; electron-main.js relays both ways. */
+function remoteState() {
+  const id = currentId(), s = id ? meta(id) : null;
+  const song = (x) => { const m = meta(x); return { id: x, title: m.title, author: m.author }; };
+  return {
+    song: s ? song(id) : null,
+    playing: isPlaying,
+    t: playerReady ? player.getCurrentTime?.() || 0 : 0,
+    dur: playerReady ? player.getDuration?.() || 0 : 0,
+    volume: state.muted ? 0 : state.volume,
+    upNext: state.queue.slice(state.qi + 1, state.qi + 21).map(song),
+  };
+}
+function publishRemote() {
+  if (RM && remoteOn && remoteClients > 0) RM.publish(remoteState());
+}
+function playNowFromRemote(id) {
+  if (state.qi < 0 || !state.queue.length) return playQueue([id]);
+  state.queue.splice(state.qi + 1, 0, id);
+  state.qi++;
+  loadCurrent(true);
+}
+function onRemoteCommand(c) {
+  if (c.song && !state.songs[c.song.id]) cache[c.song.id] = { ...c.song };
+  switch (c.type) {
+    case 'toggle': return togglePlay();
+    case 'play': if (playerReady) player.playVideo(); return;
+    case 'pause': if (playerReady) player.pauseVideo(); return;
+    case 'next': return next();
+    case 'prev': return prev();
+    case 'seek': if (playerReady) { player.seekTo(c.t, true); setTimeout(publishRemote, 300); } return;
+    case 'volume': return setVolume(c.v);
+    case 'playNow': return playNowFromRemote(c.song.id);
+    case 'playNext': return playNext(c.song.id);
+    case 'addToQueue': return addToQueue(c.song.id);
+  }
+}
+function renderRemoteBody(st) {
+  const body = $('#rm-body');
+  if (!body) return;
+  if (st.error) { body.innerHTML = `<p class="rm-error">${esc(st.error)}</p>`; return; }
+  if (!st.on) { body.innerHTML = '<p class="hint">Turn this on, then scan the QR code with your phone’s camera. Nothing is open to your network while it’s off.</p>'; return; }
+  body.innerHTML = `<div class="rm-qr">${st.qr}</div>
+    <p class="hint">Scan with your phone’s camera, or open this link on your phone:</p>
+    <code class="rm-url">${esc(st.url)}</code>
+    <p class="rm-clients" id="rm-clients"></p>
+    <p class="hint">If Windows asks, allow Loudbox on private networks. Turning this off disconnects every phone.</p>`;
+  updateRemoteClients();
+}
+function updateRemoteClients() {
+  const el = $('#rm-clients');
+  if (el) el.textContent = remoteClients === 0 ? 'No phones connected yet' : remoteClients === 1 ? '1 phone connected' : `${remoteClients} phones connected`;
+  $('#win-remote').classList.toggle('on', remoteOn);
+}
+async function remotePanel() {
+  const st = await RM.status();
+  remoteOn = st.on;
+  modal(`<h3>Phone remote</h3>
+    <label class="rm-switch"><span><strong>Control Loudbox from your phone</strong><small>Your phone must be on the same Wi-Fi as this PC.</small></span>
+      <input type="checkbox" class="switch" id="rm-toggle" role="switch" ${st.on ? 'checked' : ''}></label>
+    <div id="rm-body"></div>
+    <div class="row"><button class="btn" data-close>Done</button></div>`, (el) => {
+    renderRemoteBody(st);
+    const sw = $('#rm-toggle', el);
+    sw.onchange = async () => {
+      sw.disabled = true;
+      if (sw.checked) {
+        const r = await RM.enable();
+        remoteOn = !!r.ok;
+        sw.checked = remoteOn;
+        renderRemoteBody(r.ok ? { on: true, url: r.url, qr: r.qr } : { error: r.error });
+        if (r.ok) { remoteClients = r.clients || 0; publishRemote(); }
+      } else {
+        await RM.disable();
+        remoteOn = false; remoteClients = 0;
+        renderRemoteBody({ on: false });
+      }
+      sw.disabled = false;
+      updateRemoteClients();
+    };
+  });
+}
+if (RM && W) {
+  $('#win-remote').hidden = false;
+  $('#win-remote').onclick = remotePanel;
+  RM.onCommand(onRemoteCommand);
+  RM.onClients((n) => { const more = n > remoteClients; remoteClients = n; updateRemoteClients(); if (more) publishRemote(); });
+  RM.status().then((st) => { remoteOn = st.on; remoteClients = st.clients; updateRemoteClients(); publishRemote(); });
+}
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { closeMenu(); closeModal(); return; }

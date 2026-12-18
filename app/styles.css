@@ -227,7 +227,7 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border: 0; bord
 .wc svg { width: 16px; height: 16px; transition: transform .15s; }
 .wc:hover { background: var(--raise); color: var(--text); }
 .wc.close:hover { background: #e81123; color: #fff; }
-.wc.pin.on { color: var(--accent); }
+.wc.pin.on, .wc.remote.on { color: var(--accent); }
 .wc.pin.on svg { transform: rotate(-45deg); }
 .wc-sep { width: 1px; margin: 14px 4px; background: var(--line); }
 body.blurred .tb-brand { opacity: .6; }
@@ -475,3 +475,15 @@ body.blurred .tb-brand { opacity: .6; }
 .bar-title-row .bar-title { min-width: 0; }
 .bar-eq { display: inline-flex; flex: none; }
 .bar-eq .eq { height: 14px; }
+
+/* ---------- phone remote panel ---------- */
+.rm-switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 14px; border-radius: 12px; background: var(--raise); cursor: pointer; }
+.rm-switch span { display: flex; flex-direction: column; gap: 2px; }
+.rm-switch small { color: var(--muted); font-size: 13px; }
+.rm-qr { align-self: center; width: 200px; height: 200px; border-radius: 10px; overflow: hidden; }
+.rm-qr svg { width: 100%; height: 100%; display: block; }
+.rm-url { font: 12px/1.4 ui-monospace, "Cascadia Code", Consolas, monospace; word-break: break-all; user-select: all; background: var(--ink); padding: 8px 10px; border-radius: 8px; color: var(--muted); }
+.rm-clients { margin: 0; font-weight: 600; }
+.rm-error { margin: 0; color: var(--danger); }
+#rm-body { display: flex; flex-direction: column; gap: 10px; }
+#rm-body .hint { margin: 0; }
