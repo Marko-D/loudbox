@@ -77,6 +77,8 @@ const save = () => {
 
 let view = { name: 'home' };
 let player = null, playerReady = false, isPlaying = false, seeking = false;
+// mixing: two players ("decks"); `player` is always the main one. `blend` is set while songs overlap.
+const decks = []; let deck2Ready = false, blend = null, blendTried = '';
 const RM = window.loudboxRemote; // phone remote bridge, desktop app only
 let remoteOn = false, remoteClients = 0, lastRemoteTick = 0;
 
@@ -387,10 +389,19 @@ function runTopSearch(q) {
 }
 
 /* ---------------- player ---------------- */
+const DECK_VARS = { autoplay: 0, controls: 0, disablekb: 1, modestbranding: 1, rel: 0, playsinline: 1, origin: location.origin };
 window.onYouTubeIframeAPIReady = () => {
-  player = new YT.Player('yt', {
+  decks[1] = new YT.Player('yt2', {
+    width: '100%', height: '100%', playerVars: DECK_VARS,
+    events: {
+      onReady: (e) => { deck2Ready = true; e.target.getIframe().classList.add('deck-idle'); },
+      onStateChange: (e) => { if (e.target === player) mainStateChange(e); else idleStateChange(e); },
+      onError: (e) => { if (e.target === player) mainError(e); else idleError(e); },
+    },
+  });
+  player = decks[0] = new YT.Player('yt', {
     width: '100%', height: '100%',
-    playerVars: { autoplay: 0, controls: 0, disablekb: 1, modestbranding: 1, rel: 0, playsinline: 1, origin: location.origin },
+    playerVars: DECK_VARS,
     events: {
       onReady: () => {
         playerReady = true;
@@ -400,7 +411,12 @@ window.onYouTubeIframeAPIReady = () => {
         if (cur) player.cueVideoById(cur);
         updateNowPlaying();
       },
-      onStateChange: (e) => {
+      onStateChange: (e) => { if (e.target === player) mainStateChange(e); else idleStateChange(e); },
+      onError: (e) => { if (e.target === player) mainError(e); else idleError(e); },
+    },
+  });
+};
+function mainStateChange(e) {
         isPlaying = e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.BUFFERING;
         if (e.data === YT.PlayerState.PLAYING) {
           const d = player.getVideoData && player.getVideoData();
@@ -416,15 +432,12 @@ window.onYouTubeIframeAPIReady = () => {
         }
         if (e.data === YT.PlayerState.ENDED) onEnded();
         updatePlayState();
-      },
-      onError: (e) => {
+}
+function mainError(e) {
         const why = e.data === 101 || e.data === 150 ? 'The owner doesn’t allow this video outside YouTube' : e.data === 100 ? 'This video was removed or is private' : 'This video can’t be played';
         toast(`${why}. Skipping.`);
         setTimeout(() => next(true), 1200);
-      },
-    },
-  });
-};
+}
 (function loadYT() {
   const s = document.createElement('script');
   s.src = 'https://www.youtube.com/iframe_api';
@@ -450,6 +463,14 @@ function playQueue(ids, start = 0) {
 function shuffled(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
 function loadCurrent(autoplay) {
+  finishBlend();
+  const id = currentId();
+  if (!id) return;
+  if (playerReady) autoplay ? player.loadVideoById(id) : player.cueVideoById(id);
+  enterSong();
+}
+// bookkeeping when a song becomes the current one (loaded, or blended in by the mixer)
+function enterSong() {
   const id = currentId();
   if (!id) return;
   const m = meta(id), prev = state.history.find((h) => h.id === id);
@@ -457,7 +478,6 @@ function loadCurrent(autoplay) {
     ...state.history.filter((h) => h.id !== id)].slice(0, 200);
   state.recent = state.history.slice(0, 20).map((h) => h.id);
   save();
-  if (playerReady) autoplay ? player.loadVideoById(id) : player.cueVideoById(id);
   updateNowPlaying(); render();
   extendRadio();
   prefetchTempos();
@@ -465,6 +485,7 @@ function loadCurrent(autoplay) {
 
 function togglePlay() {
   if (!playerReady) return;
+  finishBlend();
   if (state.qi < 0 || !currentId()) {
     const pool = state.playlists[0]?.songIds.length ? state.playlists[0].songIds : Object.keys(state.songs);
     return playQueue(pool, 0);
@@ -473,6 +494,7 @@ function togglePlay() {
 }
 function next(auto = false) {
   if (!state.queue.length) return;
+  finishBlend();
   if (state.qi < state.queue.length - 1) state.qi++;
   else if (state.repeat === 'all' || !auto) state.qi = 0;
   else { isPlaying = false; updatePlayState(); return; }
@@ -480,11 +502,13 @@ function next(auto = false) {
 }
 function prev() {
   if (!state.queue.length) return;
+  finishBlend();
   if (playerReady && player.getCurrentTime() > 3) { player.seekTo(0, true); return; }
   state.qi = state.qi > 0 ? state.qi - 1 : state.repeat === 'all' ? state.queue.length - 1 : 0;
   loadCurrent(true);
 }
 function onEnded() {
+  finishBlend();
   if (state.repeat === 'one') { player.seekTo(0, true); player.playVideo(); return; }
   next(true);
 }
@@ -514,14 +538,89 @@ function addToQueue(id) {
 function setVolume(v) {
   state.volume = Math.max(0, Math.min(100, Math.round(v)));
   if (state.volume > 0 && state.muted) state.muted = false;
-  if (playerReady) { player.setVolume(state.volume); state.muted ? player.mute() : player.unMute(); }
+  if (playerReady && !blend) deckVolume(player, 1);
   save(); updateControls();
 }
 function toggleMute() {
   state.muted = !state.muted;
-  if (playerReady) state.muted ? player.mute() : player.unMute();
+  if (playerReady && !blend) deckVolume(player, 1);
   save(); updateControls();
 }
+
+/* ---------------- mixer ---------------- */
+// set a deck's loudness as a share (0..1) of the user's volume
+function deckVolume(deck, gain) {
+  if (state.muted) { deck.mute(); return; }
+  deck.unMute(); deck.setVolume(Math.round(state.volume * Math.max(0, Math.min(1, gain))));
+}
+// show the main deck on top, hide the other one
+function showMainDeck() {
+  decks.forEach((d) => {
+    const f = d.getIframe?.(); if (!f) return;
+    const main = d === player;
+    f.classList.toggle('deck-idle', !main); f.style.opacity = ''; f.style.zIndex = main ? '2' : '1';
+  });
+}
+function nextIndex() {
+  if (state.qi + 1 < state.queue.length) return state.qi + 1;
+  return state.repeat === 'all' && state.queue.length > 1 ? 0 : -1;
+}
+const PRELOAD = 5;
+function maybeStartBlend() {
+  if (!isPlaying || seeking || state.mix.style === 'off' || state.repeat === 'one' || !deck2Ready) return;
+  const ni = nextIndex(); if (ni < 0) return;
+  const len = MX.styleLength(state.mix.style, state.mix.len);
+  const at = MX.blendStart(player.getDuration?.() || 0, len);
+  // load the next song a few seconds early (paused at its start), so the fade begins on time
+  if (at === null || (player.getCurrentTime?.() || 0) < at - PRELOAD) return;
+  const key = state.qi + ':' + currentId();
+  if (blendTried === key) return; // already tried (or cancelled) for this song
+  blendTried = key;
+  const to = decks.find((d) => d !== player);
+  blend = { from: player, to, qi: ni, id: state.queue[ni], len, at, style: state.mix.style, phase: 'loading', started: performance.now(), t0: 0, swapped: false };
+  const f = to.getIframe(); f.classList.remove('deck-idle'); f.style.opacity = '0'; f.style.zIndex = '3';
+  deckVolume(to, 0);
+  to.loadVideoById(blend.id);
+}
+// end a blend right away: keep whichever song is the current one, stop the other
+function finishBlend() {
+  if (!blend) return;
+  const b = blend; blend = null;
+  try { (b.swapped ? b.from : b.to).stopVideo(); } catch {}
+  showMainDeck(); deckVolume(player, 1);
+}
+function mixTick() {
+  if (!playerReady) return;
+  if (!blend) return maybeStartBlend();
+  const now = performance.now();
+  if (state.queue[blend.qi] !== blend.id) return finishBlend(); // the queue changed under us
+  if (blend.phase === 'loading') { if (now - blend.started > 10000) finishBlend(); return; } // next song never loaded
+  if (blend.phase === 'ready') {
+    if ((blend.from.getCurrentTime?.() || 0) >= blend.at) { blend.phase = 'starting'; blend.started = now; blend.to.playVideo(); }
+    return;
+  }
+  if (blend.phase === 'starting') { if (now - blend.started > 5000) finishBlend(); return; }
+  const p = (now - blend.t0) / (blend.len * 1000);
+  const g = MX.fadeGains(blend.style, p);
+  deckVolume(blend.from, g.out); deckVolume(blend.to, g.in);
+  blend.to.getIframe().style.opacity = String(Math.min(1, g.in));
+  if (!blend.swapped && g.in >= g.out) {
+    // the new song is now the louder one: it becomes the current song
+    blend.swapped = true;
+    player = blend.to; state.qi = blend.qi; isPlaying = true;
+    enterSong(); updatePlayState();
+  }
+  if (p >= 1) { const from = blend.from; blend = null; try { from.stopVideo(); } catch {} showMainDeck(); deckVolume(player, 1); }
+}
+function idleStateChange(e) {
+  if (!blend || e.target !== blend.to || e.data !== YT.PlayerState.PLAYING) return;
+  if (blend.phase === 'loading') { blend.to.pauseVideo(); blend.to.seekTo(0, true); blend.phase = 'ready'; }
+  else if (blend.phase === 'starting') { blend.phase = 'fading'; blend.t0 = performance.now(); }
+}
+function idleError(e) {
+  if (blend && e.target === blend.to && !blend.swapped) finishBlend(); // the next song can't play: carry on with this one
+}
+setInterval(mixTick, 100);
 
 /* ---------------- progress loop ---------------- */
 setInterval(() => {
@@ -595,11 +694,11 @@ function miniRow(id, qIndex) {
 
 if ('mediaSession' in navigator) {
   const ms = navigator.mediaSession;
-  ms.setActionHandler('play', () => player?.playVideo());
-  ms.setActionHandler('pause', () => player?.pauseVideo());
+  ms.setActionHandler('play', () => { finishBlend(); player?.playVideo(); });
+  ms.setActionHandler('pause', () => { finishBlend(); player?.pauseVideo(); });
   ms.setActionHandler('nexttrack', () => next());
   ms.setActionHandler('previoustrack', () => prev());
-  try { ms.setActionHandler('seekto', (d) => player?.seekTo(d.seekTime, true)); } catch {}
+  try { ms.setActionHandler('seekto', (d) => { finishBlend(); player?.seekTo(d.seekTime, true); }); } catch {}
 }
 
 /* ---------------- lyrics: a web search in the browser ----------------
@@ -732,7 +831,8 @@ function render() {
       <div class="section"><h2 style="font-size:32px;margin-top:28px">Queue</h2>
         ${state.radio ? `<div class="radio-banner">${ICON.radio}<div><b>${esc(state.radio.title)} Radio</b><span>${state.radio.auto ? 'Your music ended, so Autoplay is playing similar songs' : 'Similar songs keep coming as you listen'}</span></div><button class="btn ghost" data-stop-radio>Stop radio</button></div>` : ''}
         <label class="autoplay-row" for="autoplay-toggle"><span><b>Autoplay</b><small>When your music ends, keep playing similar songs</small></span>
-          <input type="checkbox" id="autoplay-toggle" class="switch" role="switch" ${state.autoRadio ? 'checked' : ''}></label></div>
+          <input type="checkbox" id="autoplay-toggle" class="switch" role="switch" ${state.autoRadio ? 'checked' : ''}></label>
+        ${mixSettings()}</div>
       ${cur ? `<div class="section"><h2>Now playing</h2></div>${queueList([state.qi])}` : '<div class="empty"><strong>Nothing is playing</strong>Play a playlist or a song to fill the queue.</div>'}
       ${upcoming.length ? `<div class="section" style="display:flex;justify-content:space-between;align-items:center"><h2>Next up</h2><button class="btn ghost" id="clear-queue">Clear</button></div>${queueList(upcoming.map((_, k) => state.qi + 1 + k))}` : ''}`;
   }
@@ -787,6 +887,15 @@ function songCard(id, ctxIds, sub) {
     <div><div class="name">${esc(s.title)}</div><div class="sub">${esc(sub ?? s.author)}</div></div></div>`;
 }
 
+function mixSettings() {
+  const st = state.mix;
+  return `<div class="mix-row"><span><b>Mixing</b><small>Blend each song into the next</small></span>
+      <select id="mix-style" aria-label="Mix style">${Object.entries(MX.STYLES).map(([k, v]) => `<option value="${k}" ${k === st.style ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
+    ${st.style === 'crossfade' ? `<div class="mix-row"><span><b>Crossfade length</b><small>How long two songs overlap</small></span>
+      <input type="range" id="mix-len" min="2" max="15" step="1" value="${st.len}" style="--p:${((st.len - 2) / 13) * 100}%" aria-label="Crossfade length"><output id="mix-len-out">${st.len} s</output></div>` : ''}
+    ${window.loudboxWin ? `<label class="autoplay-row" for="mix-listen"><span><b>Learn tempo by listening</b><small>When a song's tempo isn't known, listen to it while it plays. Nothing is recorded.</small></span>
+      <input type="checkbox" id="mix-listen" class="switch" role="switch" ${st.listen ? 'checked' : ''}></label>` : ''}`;
+}
 function queueList(indices) {
   const cur = state.qi;
   return `<div class="tracks">${indices.map((qi) => {
@@ -1006,8 +1115,12 @@ document.addEventListener('submit', async (e) => {
 });
 document.addEventListener('change', (e) => {
   if (e.target.id === 'autoplay-toggle') setAutoRadio(e.target.checked);
+  if (e.target.id === 'mix-style') { state.mix.style = e.target.value; if (state.mix.style === 'off') finishBlend(); save(); render(); }
+  if (e.target.id === 'mix-len') { state.mix.len = Number(e.target.value); save(); }
+  if (e.target.id === 'mix-listen') { state.mix.listen = e.target.checked; save(); }
 });
 document.addEventListener('input', (e) => {
+  if (e.target.id === 'mix-len') { const o = $('#mix-len-out'); if (o) o.textContent = e.target.value + ' s'; e.target.style.setProperty('--p', ((e.target.value - 2) / 13) * 100 + '%'); }
   if (e.target.id === 'lib-filter') {
     view.filter = e.target.value;
     const pos = e.target.selectionStart;
@@ -1051,7 +1164,7 @@ seekEl.addEventListener('input', () => {
   $('#t-cur').textContent = fmt((seekEl.value / 1000) * dur);
 });
 seekEl.addEventListener('change', () => {
-  if (playerReady) player.seekTo((seekEl.value / 1000) * player.getDuration(), true);
+  if (playerReady) { finishBlend(); player.seekTo((seekEl.value / 1000) * player.getDuration(), true); }
   seeking = false;
 });
 
@@ -1140,11 +1253,11 @@ function onRemoteCommand(c) {
   if (c.song && !state.songs[c.song.id]) cache[c.song.id] = { ...c.song };
   switch (c.type) {
     case 'toggle': return togglePlay();
-    case 'play': if (playerReady) player.playVideo(); return;
-    case 'pause': if (playerReady) player.pauseVideo(); return;
+    case 'play': if (playerReady) { finishBlend(); player.playVideo(); } return;
+    case 'pause': if (playerReady) { finishBlend(); player.pauseVideo(); } return;
     case 'next': return next();
     case 'prev': return prev();
-    case 'seek': if (playerReady) { player.seekTo(c.t, true); setTimeout(publishRemote, 300); } return;
+    case 'seek': if (playerReady) { finishBlend(); player.seekTo(c.t, true); setTimeout(publishRemote, 300); } return;
     case 'volume': return setVolume(c.v);
     case 'playNow': return playNowFromRemote(c.song.id);
     case 'playNext': return playNext(c.song.id);
@@ -1217,8 +1330,8 @@ document.addEventListener('keydown', (e) => {
   if (k === ' ') { e.preventDefault(); togglePlay(); }
   else if (k === 'arrowright' && e.shiftKey) next();
   else if (k === 'arrowleft' && e.shiftKey) prev();
-  else if (k === 'arrowright' && playerReady) player.seekTo(player.getCurrentTime() + 10, true);
-  else if (k === 'arrowleft' && playerReady) player.seekTo(Math.max(0, player.getCurrentTime() - 10), true);
+  else if (k === 'arrowright' && playerReady) finishBlend(), player.seekTo(player.getCurrentTime() + 10, true);
+  else if (k === 'arrowleft' && playerReady) finishBlend(), player.seekTo(Math.max(0, player.getCurrentTime() - 10), true);
   else if (k === 'arrowup') { e.preventDefault(); setVolume(state.volume + 5); }
   else if (k === 'arrowdown') { e.preventDefault(); setVolume(state.volume - 5); }
   else if (k === 's') toggleShuffle();

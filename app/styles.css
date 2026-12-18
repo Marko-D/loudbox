@@ -141,7 +141,7 @@ svg { width: 22px; height: 22px; fill: currentColor; flex: none; }
 .np-label, .np-next-label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 .np-next-label { margin-top: 18px; }
 .video-wrap { position: relative; width: 100%; aspect-ratio: 16/9; border-radius: 10px; overflow: hidden; background: #000; margin: 8px 0 10px; }
-.video-wrap iframe, .video-wrap #yt { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video-wrap iframe, .video-wrap #yt, .video-wrap #yt2 { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .video-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 14px; background: var(--raise); }
 .np-title { font: 700 20px/1.2 var(--display); letter-spacing: -0.01em; }
 .np-artist { color: var(--muted); }
@@ -488,3 +488,12 @@ body.blurred .tb-brand { opacity: .6; }
 #rm-body { display: flex; flex-direction: column; gap: 10px; }
 #rm-body .hint { margin: 0; }
 .track .col.bpm { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* mixing: the second player sits under/over the first during a blend */
+.video-wrap iframe.deck-idle { opacity: 0; pointer-events: none; }
+.mix-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 4px 0 8px; padding: 12px 16px; border-radius: 12px; background: var(--raise); }
+.mix-row span { display: flex; flex-direction: column; min-width: 0; }
+.mix-row small { color: var(--muted); font-size: 13px; }
+.mix-row select { background: var(--bg); color: inherit; border: 1px solid rgba(255,255,255,.15); border-radius: 8px; padding: 6px 10px; font: inherit; }
+.mix-row input[type=range] { width: 160px; }
+.mix-row output { min-width: 3.5em; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
