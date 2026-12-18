@@ -1116,7 +1116,8 @@ function renderRemoteBody(st) {
     <p class="hint">Scan with your phone’s camera, or open this link on your phone:</p>
     <code class="rm-url">${esc(st.url)}</code>
     <p class="rm-clients" id="rm-clients"></p>
-    <p class="hint">If Windows asks, allow Loudbox on private networks. Turning this off disconnects every phone.</p>`;
+    <p class="hint">If Windows asks, allow Loudbox on private networks. Turning this off disconnects every phone.</p>
+    <p class="hint"><strong>Phone can’t connect?</strong> Windows blocks it on networks set to “Public”. Open Settings → Network &amp; internet → Wi-Fi → your network, and choose <strong>Private network</strong>.</p>`;
   updateRemoteClients();
 }
 function updateRemoteClients() {

@@ -162,3 +162,16 @@ test('qrSvg makes an SVG for the remote link', () => {
   assert.match(svg, /^<svg/);
   assert.match(svg, /viewBox/);
 });
+
+const named = (map) => Object.fromEntries(Object.entries(map).map(([name, address]) => [name, [{ family: 'IPv4', address, internal: false }]]));
+
+test('lanAddress ignores VPN, Tailscale and self-assigned addresses', () => {
+  assert.equal(lanAddress(named({ 'OpenVPN TAP-Windows6': '10.8.0.2' })), null);
+  assert.equal(lanAddress(named({ Tailscale: '100.101.5.6' })), null);
+  assert.equal(lanAddress(named({ 'Wi-Fi': '169.254.10.3' })), null);
+});
+
+test('lanAddress prefers real Wi-Fi over virtual adapters', () => {
+  assert.equal(lanAddress(named({ 'VirtualBox Host-Only Network': '192.168.56.1', 'Wi-Fi': '10.0.0.7' })), '10.0.0.7');
+  assert.equal(lanAddress(named({ 'vEthernet (WSL)': '172.20.0.1', Ethernet: '192.168.1.40' })), '192.168.1.40');
+});

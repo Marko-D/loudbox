@@ -19,11 +19,24 @@ const FILES = {
   '/icon.svg': ['icon.svg', 'image/svg+xml'],
 };
 
+// Adapters a phone on the home Wi-Fi can't reach: VPNs and virtual machine / container networks.
+const VIRTUAL = /vEthernet|VirtualBox|VMware|Hyper-V|WSL|Docker|TAP|TUN|WireGuard|Tailscale|ZeroTier|VPN|Loopback/i;
+// Only home/office network ranges (not VPN carrier ranges or self-assigned 169.254.x).
+const PRIVATE = /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/;
+
 function lanAddress(interfaces = os.networkInterfaces()) {
-  const all = Object.values(interfaces).flat().filter((i) => i && (i.family === 'IPv4' || i.family === 4) && !i.internal);
-  const rank = (a) => (a.startsWith('192.168.') ? 0 : a.startsWith('10.') ? 1 : /^172\.(1[6-9]|2\d|3[01])\./.test(a) ? 2 : 3);
-  const best = all.map((i) => i.address).sort((a, b) => rank(a) - rank(b))[0];
-  return best || null;
+  const found = [];
+  for (const [name, list] of Object.entries(interfaces)) {
+    if (VIRTUAL.test(name)) continue;
+    for (const i of list || []) {
+      if ((i.family === 'IPv4' || i.family === 4) && !i.internal && PRIVATE.test(i.address)) found.push({ name, address: i.address });
+    }
+  }
+  // Wi-Fi first, then wired, then anything else; within each, 192.168.x before 10.x before 172.x
+  const kind = (n) => (/wi-?fi|wlan|wireless/i.test(n) ? 0 : /ethernet|^eth|^en/i.test(n) ? 1 : 2);
+  const range = (a) => (a.startsWith('192.168.') ? 0 : a.startsWith('10.') ? 1 : 2);
+  found.sort((a, b) => kind(a.name) - kind(b.name) || range(a.address) - range(b.address));
+  return found[0]?.address || null;
 }
 
 const SIMPLE = ['toggle', 'play', 'pause', 'next', 'prev'];

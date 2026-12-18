@@ -92,7 +92,7 @@
   /* ---- live updates from the PC ---- */
   function connect() {
     events = new EventSource('/remote/events?k=' + encodeURIComponent(KEY));
-    events.onopen = () => { setStatus('Connected'); $('main').hidden = false; };
+    events.onopen = () => { retryDelay = 2000; setStatus('Connected'); $('main').hidden = false; };
     events.onmessage = (e) => {
       state = JSON.parse(e.data);
       stateAt = Date.now();
@@ -104,9 +104,24 @@
       if (expired) return;
       setStatus('Lost connection — retrying…', true);
       // a wrong or old key looks like a dropped connection to EventSource; ask the server which it is
-      if ((await checkKey()) === false) showExpired();
+      const ok = await checkKey();
+      if (ok === false) return showExpired();
+      // the browser normally retries by itself, but some give up for good (e.g. after the phone sleeps)
+      if (events.readyState === EventSource.CLOSED) retryLater();
     };
   }
+  let retryTimer = null, retryDelay = 2000;
+  function retryLater() {
+    if (retryTimer || expired) return;
+    retryTimer = setTimeout(() => { retryTimer = null; retryDelay = Math.min(retryDelay * 2, 30000); reconnect(); }, retryDelay);
+  }
+  function reconnect() {
+    if (expired || (events && events.readyState !== EventSource.CLOSED)) return;
+    connect();
+  }
+  // coming back to the page (phone unlocked, tab reopened, network back): reconnect right away if needed
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) reconnect(); });
+  window.addEventListener('online', reconnect);
   // true: key is good; false: key is old or wrong; null: PC not reachable right now
   async function checkKey() {
     try { const r = await fetch('/remote/check?k=' + encodeURIComponent(KEY), { cache: 'no-store' }); return r.status === 403 ? false : r.ok; } catch { return null; }
