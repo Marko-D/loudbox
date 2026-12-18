@@ -69,7 +69,7 @@ Press **Mainstage** in the title bar to open two decks, A and B, with a mixer be
 
 **YouTube songs** show their video on the deck and get **Play**, **Cue**, volume and the crossfader. YouTube's player only changes speed in 5% jumps and keeps its sound to itself, so it can't do fine tempo or EQ, and they have no waveform.
 
-The **Waveform** and **Visuals** switches at the top right show or hide the waveforms and the visuals. Loudbox remembers your choice.
+The **Waveform** and **Visuals** switches at the top right show or hide the waveforms and the visuals. The waveforms start hidden. Loudbox remembers your choice.
 
 **Visuals** move with the music. Pick a style under **Visuals** on the left (bars, rings, sparks, ribbons, tunnel, stars, hills or blocks), or **Change by itself** to switch every 20 to 30 seconds. The buttons on the visuals shuffle the style or show them full screen (double-click works too; Esc leaves full screen). Their colour follows the crossfader. Songs from this PC are read straight from their deck. For YouTube songs the Windows app listens to the PC's sound output, analysed live and never recorded; the browser version pulses on the song's tempo instead.
 

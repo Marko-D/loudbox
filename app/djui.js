@@ -53,7 +53,7 @@
         <h2>Mainstage</h2>
         <span class="dj-status" id="dj-status" hidden><i></i><span></span></span>
         <button class="dj-toggle" id="dj-vis-toggle" role="switch" aria-checked="false" title="Show or hide visuals that move with the music"><i></i>Visuals</button>
-        <button class="dj-toggle" id="dj-wave-toggle" role="switch" aria-checked="true" title="Show or hide the waveforms"><i></i>Waveform</button>
+        <button class="dj-toggle" id="dj-wave-toggle" role="switch" aria-checked="false" title="Show or hide the waveforms"><i></i>Waveform</button>
       </div>
       <section class="dj-card dj-auto" id="dj-auto" aria-label="Auto mix"></section>
       <div class="dj-waves">
@@ -124,7 +124,7 @@
     wt.setAttribute('aria-checked', String(waveOn));
     wt.onclick = () => {
       waveOn = !waveOn;
-      localStorage.setItem('loudbox-dj-wave', waveOn ? 'on' : 'off');
+      localStorage.setItem('loudbox-dj-waveform', waveOn ? 'on' : 'off');
       wt.setAttribute('aria-checked', String(waveOn));
     };
     root.addEventListener('click', (ev) => {
@@ -407,7 +407,7 @@
 
   const mmss = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   // the waveforms show unless the Waveform switch in the header is off (remembered between visits)
-  let waveOn = localStorage.getItem('loudbox-dj-wave') !== 'off';
+  let waveOn = localStorage.getItem('loudbox-dj-waveform') === 'on'; // hidden until switched on
   let laneKey = '';
   function lanes() {
     const show = waveOn ? SIDES : [], key = show.join('');
