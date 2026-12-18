@@ -1,0 +1,40 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const D = require('../app/djmath.js');
+const near = (a, b, eps = 1e-3) => assert.ok(Math.abs(a - b) <= eps, `${a} vs ${b}`);
+const frac = (x) => x - Math.floor(x);
+
+test('xfadeGains is equal-power from A to B', () => {
+  assert.deepEqual(D.xfadeGains(-1), { a: 1, b: 0 });
+  const mid = D.xfadeGains(0); near(mid.a, 0.7071); near(mid.b, 0.7071);
+  const r = D.xfadeGains(1); near(r.a, 0); assert.equal(r.b, 1);
+});
+
+test('eqDb and pitchRate', () => {
+  assert.equal(D.eqDb(1), 12); assert.equal(D.eqDb(-1), -26); assert.equal(D.eqDb(0), 0);
+  near(D.pitchRate(0.5), 1.04);
+});
+
+test('beatPhase finds where the beat starts', () => {
+  const hop = 0.01, n = 3000, on = new Array(n).fill(0);
+  for (let t = 0.13; t < 30; t += 0.5) on[Math.round(t / hop)] = 1;
+  near(D.beatPhase(on, hop, 120), 0.13, 0.02);
+});
+
+test('syncPlan matches tempo and lines up the beat', () => {
+  const m = { bpm: 124, rate: 1, time: 10, phase: 0.1 }, s = { bpm: 120, time: 5, phase: 0.2 };
+  const p = D.syncPlan(m, s);
+  near(p.rate, 124 / 120, 1e-4);
+  near(frac((p.seekTo - s.phase) * s.bpm / 60), frac((m.time - m.phase) * m.bpm / 60), 1e-6);
+  assert.ok(Math.abs(p.seekTo - s.time) <= 60 / 120 / 2 + 1e-9);
+});
+
+test('syncPlan uses double or half tempo when closer, and refuses big gaps', () => {
+  near(D.syncPlan({ bpm: 124, rate: 1, time: 0, phase: 0 }, { bpm: 62, time: 0, phase: 0 }).rate, 1, 1e-9);
+  assert.equal(D.syncPlan({ bpm: 124, rate: 1, time: 0, phase: 0 }, { bpm: 100, time: 0, phase: 0 }).error, 'too far');
+  assert.equal(D.syncPlan({ bpm: null, rate: 1, time: 0, phase: 0 }, { bpm: 100, time: 0, phase: 0 }).error, 'unknown');
+});
+
+test('peaks keeps the loudest sample per block', () => {
+  assert.deepEqual(Array.from(D.peaks([0, 0.5, -0.9, 0.1], 2)).map((x) => Math.round(x * 10) / 10), [0.5, 0.9]);
+});

@@ -1,0 +1,84 @@
+/* Loudbox DJ screen math: crossfader, EQ, pitch, beat grid, sync and waveform data.
+   Pure functions, shared by the page (window.LoudboxDJMath) and the tests (module.exports). */
+(function (root) {
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+  // crossfader position x: -1 = only deck A, 1 = only deck B (equal power, no dip in the middle)
+  function xfadeGains(x) {
+    const p = (clamp(Number(x) || 0, -1, 1) + 1) / 2;
+    return { a: p >= 1 ? 0 : Math.cos((p * Math.PI) / 2), b: p <= 0 ? 0 : Math.sin((p * Math.PI) / 2) };
+  }
+
+  // EQ knob -1..1 → decibels: up to +12 dB boost, down to -26 dB (almost a kill)
+  const eqDb = (v) => { v = clamp(Number(v) || 0, -1, 1); return v >= 0 ? v * 12 : v * 26; };
+
+  // pitch fader -1..1 → playback rate, ±8 %
+  const PITCH_RANGE = 0.08;
+  const pitchRate = (p) => 1 + PITCH_RANGE * clamp(Number(p) || 0, -1, 1);
+
+  // Where the beat grid starts (seconds, within one beat): the offset whose beat positions
+  // collect the most onset energy.
+  function beatPhase(onsets, hop, bpm) {
+    const period = 60 / bpm, steps = Math.max(1, Math.round(period / hop));
+    let best = 0, bestSum = -1;
+    for (let k = 0; k < steps; k++) {
+      let sum = 0;
+      for (let t = k * hop; t < onsets.length * hop; t += period) {
+        const i = Math.round(t / hop);
+        sum += (onsets[i] || 0) + 0.5 * ((onsets[i - 1] || 0) + (onsets[i + 1] || 0));
+      }
+      if (sum > bestSum) { bestSum = sum; best = k; }
+    }
+    return best * hop;
+  }
+
+  // How to sync a deck to the master: the playback rate that gives the same effective tempo
+  // (allowing half/double tempo) and the position that puts its beats on the master's beats.
+  function syncPlan(master, slave) {
+    if (!(master.bpm > 0) || !(slave.bpm > 0)) return { error: 'unknown' };
+    const target = master.bpm * (master.rate || 1);
+    const f = [0.5, 1, 2].reduce((b, x) => (Math.abs(slave.bpm * x - target) < Math.abs(slave.bpm * b - target) ? x : b), 1);
+    const rate = target / (slave.bpm * f);
+    if (rate < 1 - PITCH_RANGE - 1e-9 || rate > 1 + PITCH_RANGE + 1e-9) return { error: 'too far' };
+    const mFrac = (((master.time - master.phase) * master.bpm) / 60) % 1;
+    const period = 60 / (slave.bpm * f);
+    const beatsIn = Math.floor((slave.time - slave.phase) / period);
+    let seekTo = slave.phase + (beatsIn + (mFrac + 1) % 1) * period;
+    if (seekTo - slave.time > period / 2) seekTo -= period;
+    if (slave.time - seekTo > period / 2) seekTo += period;
+    return { rate, seekTo: Math.max(0, seekTo) };
+  }
+
+  // waveform: loudest sample in each block of `perPeak` samples
+  function peaks(samples, perPeak) {
+    const n = Math.ceil(samples.length / perPeak), out = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      let m = 0;
+      for (let j = i * perPeak, e = Math.min(samples.length, j + perPeak); j < e; j++) { const v = Math.abs(samples[j]); if (v > m) m = v; }
+      out[i] = m;
+    }
+    return out;
+  }
+
+  // loudness (RMS) per block, for tempo detection
+  function envelope(samples, hop) {
+    const n = Math.floor(samples.length / hop), out = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      let s = 0;
+      for (let j = i * hop, e = j + hop; j < e; j++) s += samples[j] * samples[j];
+      out[i] = Math.sqrt(s / hop);
+    }
+    return out;
+  }
+
+  // onsets: rises in loudness (for the beat grid)
+  function onsets(env) {
+    const out = new Float32Array(env.length);
+    for (let i = 1; i < env.length; i++) out[i] = Math.max(0, env[i] - env[i - 1]);
+    return out;
+  }
+
+  const api = { xfadeGains, eqDb, pitchRate, PITCH_RANGE, beatPhase, syncPlan, peaks, envelope, onsets };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.LoudboxDJMath = api;
+})(this);
