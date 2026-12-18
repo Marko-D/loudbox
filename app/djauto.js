@@ -37,16 +37,18 @@
       card.dataset.built = '1';
       card.innerHTML = '<div class="dj-auto-main"><div class="dj-card-head"><h3>Auto mix</h3>'
         + '<button class="dj-switch" id="dj-auto-on" role="switch" aria-checked="false" aria-label="Auto mix"><i></i></button></div>'
-        + '<p class="dj-auto-line" id="dj-auto-line"></p></div>'
-        + '<div class="dj-group"><span class="dj-glabel" id="dj-l-style">Transition</span>'
+        + '<p class="dj-auto-line" id="dj-auto-line"></p>'
+        + '<div class="dj-auto-meter" id="dj-auto-meter" aria-hidden="true"><i></i></div></div>'
+        + '<div class="dj-group"><div class="dj-ghead"><span class="dj-glabel" id="dj-l-style">Transition</span>'
+        + '<span class="dj-legend" aria-hidden="true"><i class="o"></i>Out<i class="i"></i>In</span></div>'
         + '<div class="dj-tiles" role="radiogroup" aria-labelledby="dj-l-style">'
-        + STYLE_KEYS.map((k) => '<button class="dj-tile" role="radio" data-style="' + k + '" title="' + styleName(k) + '">' + curveSvg(k) + '<b>' + (k === 'dip' ? 'Fade out/in' : styleName(k)) + '</b><small data-len="' + k + '"></small></button>').join('')
-        + '</div></div>'
-        + '<div class="dj-group" id="dj-len-group"><span class="dj-glabel" id="dj-l-len">Length</span>'
-        + '<div class="dj-seg" role="radiogroup" aria-labelledby="dj-l-len">' + LENGTHS.map((n) => '<button role="radio" data-len-set="' + n + '">' + n + ' s</button>').join('') + '</div></div>'
-        + '<div class="dj-group"><span class="dj-glabel" id="dj-l-order">Order</span>'
-        + '<div class="dj-seg dj-seg-shape" role="radiogroup" aria-labelledby="dj-l-order">'
-        + SHAPES.map(([k, t]) => '<button role="radio" data-shape="' + k + '">' + shapeSvg(k) + '<span>' + t + '</span></button>').join('') + '</div></div>'
+        + STYLE_KEYS.map((k) => '<button class="dj-tile" role="radio" data-style="' + k + '" title="' + styleName(k) + '">' + curveSvg(k) + '<small data-len="' + k + '"></small><b>' + (k === 'dip' ? 'Fade out/in' : styleName(k)) + '</b></button>').join('')
+        + '</div>'
+        + '<div class="dj-lenrow" id="dj-len-group"><span class="dj-glabel" id="dj-l-len">Crossfade length</span>'
+        + '<div class="dj-seg" role="radiogroup" aria-labelledby="dj-l-len">' + LENGTHS.map((n) => '<button role="radio" data-len-set="' + n + '" aria-label="' + n + ' seconds">' + n + '</button>').join('') + '</div></div></div>'
+        + '<div class="dj-group"><div class="dj-ghead"><span class="dj-glabel" id="dj-l-order">Order by tempo</span></div>'
+        + '<div class="dj-tiles dj-tiles-order" role="radiogroup" aria-labelledby="dj-l-order">'
+        + SHAPES.map(([k, t]) => '<button class="dj-tile" role="radio" data-shape="' + k + '">' + shapeSvg(k) + '<b>' + t + '</b></button>').join('') + '</div></div>'
         + '<button class="dj-fill" id="dj-auto-fill">Fill with similar songs</button>';
       card.querySelector('#dj-auto-on').onclick = () => (auto.on ? stop() : start());
       card.addEventListener('click', (ev) => {
@@ -90,6 +92,13 @@
     else if (at != null && auto.live) text = 'Next blend in ' + clock(at - decks[auto.live].engine.time);
     else text = 'Auto mix is on.';
     if (line.textContent !== text) line.textContent = text;
+    const meter = UI.root.querySelector('#dj-auto-meter'), live = auto.live && decks[auto.live].engine;
+    let p = 0;
+    if (auto.on && auto.t) p = Math.min(1, (performance.now() - auto.t.started) / (auto.t.len * 1000));
+    else if (auto.on && live && at > 0) p = Math.min(1, live.time / at);
+    meter.style.setProperty('--p', p.toFixed(4));
+    meter.classList.toggle('is-blend', !!(auto.on && auto.t));
+    meter.hidden = !auto.on;
     chip.hidden = !auto.on;
     const ct = chip.querySelector('span'), c = auto.on ? 'Auto mix: ' + text.charAt(0).toLowerCase() + text.slice(1) : '';
     if (ct.textContent !== c) ct.textContent = c;
