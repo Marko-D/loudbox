@@ -62,7 +62,7 @@
       </div>
       <div class="dj-vis" hidden>
         <canvas id="dj-vis-canvas" aria-hidden="true"></canvas>
-        <button class="dj-vis-shuffle" id="dj-vis-shuffle" aria-label="Change the visuals" title="Change the visuals"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-2.2 3-1.2-1.7L12.4 6H17zM3 6h4.6l8 11H17v-3l4 4-4 4v-3h-2.6l-8-11H3zm0 11h4l2.2-3 1.2 1.7L8.6 19H3z"/></svg></button>
+        <div class="dj-vis-tools"><button class="dj-vis-btn" id="dj-vis-full" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24"><path class="ico-in" d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/><path class="ico-out" d="M8 4h2v6H4V8h4zm6 0h2v4h4v2h-6zM4 14h6v6H8v-4H4zm10 0h6v2h-4v4h-2z"/></svg></button><button class="dj-vis-btn" id="dj-vis-shuffle" aria-label="Change the visuals" title="Change the visuals"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-2.2 3-1.2-1.7L12.4 6H17zM3 6h4.6l8 11H17v-3l4 4-4 4v-3h-2.6l-8-11H3zm0 11h4l2.2-3 1.2 1.71-2.8 3.8-1.2-1.7L8.6 19H3z"/></svg></button></div>
       </div>
       <div class="dj-info">${SIDES.map((s) => `<div class="dj-track" data-side="${s}" data-drop="${s}">
           <span class="dj-letter">${s}</span><span class="dj-name" data-f="name">Empty deck</span>
@@ -185,6 +185,7 @@
     // while the DJ screen is open, the normal player's shortcuts are off; Esc closes
     window.addEventListener('keydown', (ev) => {
       if (!isOpen) return;
+      if (ev.key === 'Escape' && document.fullscreenElement) return;
       if (ev.key === 'Escape') { ev.preventDefault(); ev.stopImmediatePropagation(); return $$('#dj-picker').hidden ? close() : closePicker(); }
     }, true);
     // the normal player's shortcuts (handled on window/document) are off while this screen is open;
@@ -437,6 +438,9 @@
       root.querySelector(`.dj-deck[data-side="${s}"]`).classList.toggle('is-yt', yt);
       root.querySelectorAll(`[data-side="${s}"][data-ctl="pitch"], .dj-knob[data-side="${s}"], [data-act="sync"][data-side="${s}"]`).forEach((el) => {
         el.toggleAttribute('disabled', yt); el.classList.toggle('off', yt);
+        // say why: YouTube's player only changes speed in 5% jumps and keeps its sound to itself
+        if (yt && !el.dataset.tip) { el.dataset.tip = el.title || ' '; el.title = 'Not available for YouTube songs: YouTube\'s player doesn\'t allow fine tempo or EQ. Volume and the crossfader work.'; }
+        else if (!yt && el.dataset.tip) { el.title = el.dataset.tip.trim(); delete el.dataset.tip; }
         if (el.classList.contains('dj-knob')) el.tabIndex = yt ? -1 : 0;
       });
       if (!yt && e) field(s, 'platter').style.setProperty('--turn', `${(e.time * 200) % 360}deg`); // 33⅓ rpm

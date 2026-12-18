@@ -67,11 +67,11 @@ Press **DJ mix** in the title bar to open two decks, A and B, with a mixer betwe
 - **Cue**: while paused, sets the cue point; while playing, jumps back to it
 - drag the platter to nudge the song forwards or back
 
-**YouTube songs** show their video on the deck and get **Play**, **Cue**, volume and the crossfader. YouTube's player can't change speed or EQ, and they have no waveform.
+**YouTube songs** show their video on the deck and get **Play**, **Cue**, volume and the crossfader. YouTube's player only changes speed in 5% jumps and keeps its sound to itself, so it can't do fine tempo or EQ, and they have no waveform.
 
 The **Waveform** and **Visuals** switches at the top right show or hide the waveforms and the visuals. Loudbox remembers your choice.
 
-**Visuals** move with the music: bars, rings, sparks or ribbons, changing every 20 to 30 seconds (or press the shuffle button on them). Their colour follows the crossfader. Songs from this PC are read straight from their deck. For YouTube songs the Windows app listens to the PC's sound output, analysed live and never recorded; the browser version pulses on the song's tempo instead.
+**Visuals** move with the music. Pick a style under **Visuals** on the left (bars, rings, sparks, ribbons, tunnel, stars, hills or blocks), or **Change by itself** to switch every 20 to 30 seconds. The buttons on the visuals shuffle the style or show them full screen (double-click works too; Esc leaves full screen). Their colour follows the crossfader. Songs from this PC are read straight from their deck. For YouTube songs the Windows app listens to the PC's sound output, analysed live and never recorded; the browser version pulses on the song's tempo instead.
 
 The **×** in the corner of a deck's video or platter removes its song.
 

@@ -5,10 +5,16 @@
   const DJ = window.LoudboxDJ, UI = window.LoudboxDJUI;
   const { decks, mixer } = DJ;
   const BANDS = 48;
-  const MODES = ['bars', 'rings', 'particles', 'ribbons'];
+  const MODES = ['bars', 'rings', 'particles', 'ribbons', 'tunnel', 'stars', 'hills', 'blocks'];
+  const NAMES = { bars: 'Bars', rings: 'Rings', particles: 'Sparks', ribbons: 'Ribbons', tunnel: 'Tunnel', stars: 'Stars', hills: 'Hills', blocks: 'Blocks' };
+  // the style picked on the left: 'auto' changes it every 20 to 30 seconds
+  let choice = localStorage.getItem('loudbox-dj-vis-style') || 'auto';
+  if (choice !== 'auto' && !MODES.includes(choice)) choice = 'auto';
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let visOn = localStorage.getItem('loudbox-dj-vis') ? localStorage.getItem('loudbox-dj-vis') === 'on' : !reduced;
-  let wired = false, canvas = null, g = null, mode = MODES[Math.floor(Math.random() * MODES.length)], nextSwitch = 0;
+  let wired = false, canvas = null, g = null, mode = choice === 'auto' ? MODES[Math.floor(Math.random() * MODES.length)] : choice, nextSwitch = 0;
+  let lastNow = 0, tunnelPos = 0;
+  const stars = [], peaks = new Float32Array(BANDS);
   const bands = new Float32Array(BANDS), bins = new Uint8Array(1024);
   let bassAvg = 0.1, lastKick = 0, kick = 0;
   const particles = [], rings = [];
@@ -105,7 +111,8 @@
     const W = canvas.width, H = canvas.height, d = window.devicePixelRatio || 1;
     g.globalCompositeOperation = 'source-over';
     g.fillStyle = 'rgba(11,10,19,0.3)'; g.fillRect(0, 0, W, H);   // trails
-    const c = deckMix(), t = now / 1000;
+    const c = deckMix(), t = now / 1000, dt = lastNow ? Math.min(0.05, (now - lastNow) / 1000) : 0.016;
+    lastNow = now;
 
     if (mode === 'bars') {
       const n = BANDS, bw = W / (n * 2);
@@ -134,6 +141,54 @@
       }
       g.stroke();
       if (bass > 0.2 && Math.random() < bass * 0.5) onKickSpark(W, H);
+    } else if (mode === 'tunnel') {
+      // hexagons rushing towards you, faster on loud bass
+      tunnelPos += dt * (0.18 + bass * 0.9);
+      const cx = W / 2, cy = H / 2, R = Math.hypot(W, H) * 0.6, n = 12;
+      for (let k = 0; k < n; k++) {
+        const p = (tunnelPos + k / n) % 1, z = p * p * p, r = 4 * d + z * R, b = bands[(k * 4) % BANDS];
+        const rot = t * 0.25 + (1 - p) * 1.4;
+        g.strokeStyle = mix((k / n + c * 0.5) % 1); g.globalAlpha = Math.min(1, p * 1.6) * (0.35 + b * 0.65); g.lineWidth = (1 + z * 4 + b * 3) * d;
+        g.beginPath();
+        for (let j = 0; j <= 6; j++) { const a = rot + (j / 6) * Math.PI * 2, x = cx + Math.cos(a) * r * 1.35, y = cy + Math.sin(a) * r; j ? g.lineTo(x, y) : g.moveTo(x, y); }
+        g.stroke();
+      }
+    } else if (mode === 'stars') {
+      // flying through stars; the bass is the throttle
+      while (stars.length < 240) stars.push({ x: (Math.random() - 0.5) * 2, y: (Math.random() - 0.5) * 2, z: Math.random() * 0.9 + 0.1, col: Math.random() });
+      const cx = W / 2, cy = H / 2, f = Math.min(W, H) * 0.9, sp = dt * (0.12 + bass * 1.6);
+      for (const st of stars) {
+        const x0 = cx + (st.x / st.z) * f, y0 = cy + (st.y / st.z) * f;
+        st.z -= sp;
+        if (st.z <= 0.02) { st.x = (Math.random() - 0.5) * 2; st.y = (Math.random() - 0.5) * 2; st.z = 1; st.col = Math.random(); continue; }
+        const x1 = cx + (st.x / st.z) * f, y1 = cy + (st.y / st.z) * f;
+        if (x1 < 0 || x1 > W || y1 < 0 || y1 > H) { st.z = 1; continue; }
+        g.strokeStyle = mix(st.col * 0.6 + c * 0.4); g.globalAlpha = Math.min(1, (1 - st.z) * 1.5); g.lineWidth = (1 - st.z) * 3 * d + 0.5 * d;
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+      }
+    } else if (mode === 'hills') {
+      // three ranges of hills scrolling past, each one a slice of the sound
+      for (let k = 2; k >= 0; k--) {
+        const off = t * (0.04 + (2 - k) * 0.05), base = H * (0.95 - k * 0.12);
+        g.fillStyle = mix([0.15, 0.55, 0.95][k] * 0.6 + c * 0.4); g.globalAlpha = 0.28 + (2 - k) * 0.18;
+        g.beginPath(); g.moveTo(0, H);
+        for (let x = 0; x <= W; x += 6 * d) {
+          const u = ((x / W) * 0.5 + off + k * 0.3) % 1, b = bandAt(Math.abs(u * 2 - 1) * 0.7 + k * 0.1);
+          g.lineTo(x, base - (0.12 + b * 0.75) * H * (0.55 + k * 0.2) * (0.75 + 0.25 * Math.sin(x / (90 * d) + k + off * 9)));
+        }
+        g.lineTo(W, H); g.closePath(); g.fill();
+      }
+    } else if (mode === 'blocks') {
+      // a wall of lights: each column is a slice of the sound, with a dot that holds the peak
+      const cols = Math.max(12, Math.round(W / (26 * d))), rows = Math.max(6, Math.round(H / (14 * d))), cw = W / cols, rh = H / rows;
+      for (let i = 0; i < cols; i++) {
+        const u = Math.abs(i / (cols - 1) * 2 - 1), b = bandAt(u), lit = Math.round(b * rows), pi = Math.floor(u * (BANDS - 1));
+        peaks[pi] = Math.max(b, peaks[pi] - dt * 0.35);
+        g.fillStyle = mix(Math.min(1, u * 0.7 + c * 0.3));
+        for (let r = 0; r < lit; r++) { g.globalAlpha = 0.35 + (r / rows) * 0.65; g.fillRect(i * cw + 2 * d, H - (r + 1) * rh + 2 * d, cw - 4 * d, rh - 4 * d); }
+        const pr = Math.min(rows - 1, Math.round(peaks[pi] * rows));
+        if (pr > lit) { g.globalAlpha = 0.9; g.fillRect(i * cw + 2 * d, H - (pr + 1) * rh + 2 * d, cw - 4 * d, rh - 4 * d); }
+      }
     } else { // ribbons
       for (let k = 0; k < 3; k++) {
         g.strokeStyle = mix([0, 0.5, 1][k] * 0.7 + c * 0.3); g.globalAlpha = 0.65; g.lineWidth = (1.5 + k) * d;
@@ -151,7 +206,7 @@
     for (let i = rings.length - 1; i >= 0; i--) {
       const r = rings[i]; r.r += H * 0.025; r.a *= 0.93;
       if (r.a < 0.03) { rings.splice(i, 1); continue; }
-      g.globalAlpha = r.a * (mode === 'rings' ? 1 : 0.45); g.strokeStyle = r.col; g.lineWidth = r.w * d;
+      g.globalAlpha = r.a * (mode === 'rings' ? 1 : ['tunnel', 'stars', 'blocks', 'hills'].includes(mode) ? 0.2 : 0.45); g.strokeStyle = r.col; g.lineWidth = r.w * d;
       g.beginPath(); g.arc(W / 2, H / 2, r.r, 0, Math.PI * 2); g.stroke();
     }
     for (let i = particles.length - 1; i >= 0; i--) {
@@ -166,37 +221,98 @@
     particles.push({ x: Math.random() * W, y: H / 2, vx: (Math.random() - 0.5) * 2, vy: -Math.random() * 2, life: 0.8, r: 1 + Math.random() * 1.5, col: mix(Math.random()) });
   }
 
+  function setMode(m) { if (m === mode) return; mode = m; stars.length = 0; particles.length = 0; peaks.fill(0); if (g) { g.globalAlpha = 1; g.fillStyle = '#0b0a13'; g.fillRect(0, 0, canvas.width, canvas.height); } }
+  function pick(k) {
+    choice = k; localStorage.setItem('loudbox-dj-vis-style', k);
+    if (k !== 'auto') setMode(k); else nextSwitch = performance.now() + 18000 + Math.random() * 14000;
+    renderPicker();
+  }
   function shuffle() {
     const others = MODES.filter((m) => m !== mode);
-    mode = others[Math.floor(Math.random() * others.length)];
+    setMode(others[Math.floor(Math.random() * others.length)]);
+    if (choice !== 'auto') { choice = mode; localStorage.setItem('loudbox-dj-vis-style', mode); }
+    renderPicker();
     nextSwitch = performance.now() + 18000 + Math.random() * 14000;
   }
 
   /* ---------------- switch, loop ---------------- */
+  const ICONS = {
+    auto: '<path d="M3 11c3-6 6-6 9 0s6 6 9 0" fill="none"/><path d="M20 3l1 2 2 1-2 1-1 2-1-2-2-1 2-1z"/>',
+    bars: '<path d="M4 9v6M8 6v12M12 3v18M16 6v12M20 9v6"/>',
+    rings: '<circle cx="12" cy="12" r="4" fill="none"/><circle cx="12" cy="12" r="9" fill="none" opacity=".5"/>',
+    particles: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>',
+    ribbons: '<path d="M2 9c4-5 8 5 12 0s6-2 8 0M2 15c4 5 8-5 12 0s6 2 8 0" fill="none"/>',
+    tunnel: '<path d="M12 2l8.7 5v10L12 22l-8.7-5V7z" fill="none"/><path d="M12 8l3.5 2v4L12 16l-3.5-2v-4z" fill="none"/>',
+    stars: '<path d="M12 12 4 4M12 12l8-8M12 12l-8 8M12 12l8 8M12 12V2M12 12v10" opacity=".85"/>',
+    hills: '<path d="M2 19l6-9 4 5 3-3 7 7z" fill="none"/>',
+    blocks: '<path d="M4 20h3v-6H4zM10.5 20h3V6h-3zM17 20h3V10h-3z" fill="none"/>',
+  };
+  let picker = null, applyOn = null;
+  function buildPicker() {
+    const card = UI.root?.querySelector('#dj-auto');
+    if (!card || !card.dataset.built) return;
+    picker = document.createElement('div');
+    picker.className = 'dj-group dj-vispick';
+    picker.innerHTML = '<div class="dj-ghead"><span class="dj-glabel" id="dj-l-vis">Visuals</span></div>'
+      + '<div class="dj-tiles dj-tiles-order" role="radiogroup" aria-labelledby="dj-l-vis">'
+      + ['auto', ...MODES].map((k) => '<button class="dj-tile' + (k === 'auto' ? ' dj-vis-auto' : '') + '" role="radio" data-vis="' + k + '"'
+        + (k === 'auto' ? ' title="Changes style every 20 to 30 seconds"' : '') + '>'
+        + '<svg class="dj-spark dj-vis-ico" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[k] + '</svg><b>' + (k === 'auto' ? 'Change by itself' : NAMES[k]) + '</b></button>').join('')
+      + '</div>';
+    picker.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-vis]'); if (!b) return;
+      if (!visOn) { visOn = true; localStorage.setItem('loudbox-dj-vis', 'on'); applyOn?.(); }
+      pick(b.dataset.vis);
+    });
+    const fill = card.querySelector('#dj-auto-fill');
+    card.insertBefore(picker, fill && fill.parentNode === card ? fill : null);
+    picker.classList.toggle('is-off', !visOn);
+    renderPicker();
+  }
+  function renderPicker() {
+    if (!picker) return;
+    picker.querySelectorAll('[data-vis]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.vis === choice)));
+  }
+
   function wire() {
     const root = UI.root; if (!root) return false;
     canvas = root.querySelector('#dj-vis-canvas'); g = canvas.getContext('2d');
     const box = root.querySelector('.dj-vis'), sw = root.querySelector('#dj-vis-toggle');
     const cs = getComputedStyle(root);
     colA = cs.getPropertyValue('--accent').trim() || colA; colB = cs.getPropertyValue('--deck-b').trim() || colB;
-    const apply = () => { sw.setAttribute('aria-checked', String(visOn)); box.hidden = !visOn; if (!visOn) stopLoop(); };
+    const apply = () => {
+      sw.setAttribute('aria-checked', String(visOn)); box.hidden = !visOn;
+      if (!visOn) { stopLoop(); if (document.fullscreenElement === box) document.exitFullscreen().catch(() => {}); }
+      if (picker) picker.classList.toggle('is-off', !visOn);
+    };
+    applyOn = apply;
     sw.onclick = () => { visOn = !visOn; localStorage.setItem('loudbox-dj-vis', visOn ? 'on' : 'off'); apply(); };
     root.querySelector('#dj-vis-shuffle').onclick = shuffle;
+    const fs = root.querySelector('#dj-vis-full');
+    const full = () => (document.fullscreenElement ? document.exitFullscreen() : box.requestFullscreen()).catch(() => {});
+    fs.onclick = full; canvas.ondblclick = full;
+    document.addEventListener('fullscreenchange', () => {
+      const on = document.fullscreenElement === box;
+      fs.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen'); fs.title = on ? 'Leave full screen (Esc)' : 'Full screen';
+      fs.classList.toggle('is-on', on);
+    });
     apply();
     return true;
   }
   function tick(now) {
     requestAnimationFrame(tick);
     if (!wired) { if (!UI.root) return; wired = wire(); }
+    if (UI.isOpen && !picker) buildPicker();
     if (!UI.isOpen || !visOn) { if (loop) stopLoop(); return; }
     const d = window.devicePixelRatio || 1, w = Math.round(canvas.clientWidth * d), h = Math.round(canvas.clientHeight * d);
     if (!w || !h) return;
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     if (!nextSwitch) nextSwitch = now + 20000;
-    if (now > nextSwitch) shuffle();
+    if (choice === 'auto' && now > nextSwitch) shuffle();
+    if (!picker) buildPicker();
     draw(now, listen(now));
   }
   requestAnimationFrame(tick);
 
-  window.LoudboxDJVis = { shuffle, get mode() { return mode; }, get on() { return visOn; }, get listening() { return !!loop; }, bands };
+  window.LoudboxDJVis = { shuffle, pick, MODES, get choice() { return choice; }, get mode() { return mode; }, get on() { return visOn; }, get listening() { return !!loop; }, bands };
 })();

@@ -489,3 +489,59 @@
 .dj-stage-eject[hidden] { display: none; }
 .dj-stage-eject:hover { background: var(--danger); border-color: var(--danger); color: #fff; }
 .dj-stage-eject svg { width: 14px; height: 14px; fill: currentColor; }
+
+/* ---------- visuals: style picker (left column), full screen ---------- */
+.dj-vispick.is-off { opacity: .55; }
+.dj-vispick .dj-vis-ico { fill: currentColor; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.dj-vispick .dj-vis-ico path[fill="none"], .dj-vispick .dj-vis-ico circle[fill="none"] { fill: none; }
+.dj-vispick .dj-vis-ico path:not([fill]) { fill: none; }
+@media (min-width: 1201px) {
+  #dj-auto .dj-vispick .dj-tiles-order .dj-vis-auto { grid-column: 1 / -1; grid-template-columns: auto 1fr; grid-template-rows: auto; align-items: center; column-gap: 8px; }
+  #dj-auto .dj-vispick .dj-vis-auto .dj-spark { grid-row: 1; }
+  #dj-auto .dj-vispick .dj-vis-auto b { grid-column: 2; grid-row: 1; }
+  #dj-auto .dj-vispick .dj-spark { width: 18px; height: 18px; }
+}
+.dj-vis-tools { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; opacity: .55; transition: opacity .15s; }
+.dj-vis:hover .dj-vis-tools, .dj-vis-tools:focus-within { opacity: 1; }
+.dj-vis-btn { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; color: var(--muted); background: rgba(11,10,19,.6); }
+.dj-vis-btn:hover { color: var(--text); background: rgba(11,10,19,.85); }
+.dj-vis-btn svg { width: 16px; height: 16px; fill: currentColor; }
+.dj-vis-btn .ico-out, .dj-vis-btn.is-on .ico-in { display: none; }
+.dj-vis-btn.is-on .ico-out { display: inline; }
+.dj-vis:fullscreen { height: 100vh !important; border: 0; border-radius: 0; background: #0b0a13; }
+.dj-vis:fullscreen .dj-vis-tools { top: 16px; right: 16px; }
+.dj-vis:fullscreen canvas { cursor: none; }
+.dj-vis:fullscreen:hover canvas { cursor: default; }
+@media (prefers-reduced-motion: reduce) { .dj-vis-tools { transition: none; } }
+@media (min-width: 1201px) {
+  /* visuals tiles: icon and name on one line, so the column stays short */
+  #dj-auto .dj-vispick .dj-tiles-order .dj-tile { grid-template-columns: auto 1fr; grid-template-rows: auto; align-items: center; column-gap: 7px; padding: 6px 8px; }
+  #dj-auto .dj-vispick .dj-tiles-order .dj-spark { grid-row: 1; width: 16px; height: 16px; }
+  #dj-auto .dj-vispick .dj-tiles-order .dj-tile b { grid-column: 2; grid-row: 1; }
+}
+
+/* when one of the two strips is switched off, the other takes its row too, so no empty gap is left above */
+.dj:has(.dj-waves[hidden]) > .dj-vis { grid-row: 2 / 4; }
+.dj:has(.dj-vis[hidden]) > .dj-waves { grid-row: 2 / 4; }
+.dj:has(.dj-waves[hidden]):has(.dj-vis[hidden]) > .dj-info { grid-row: 2 / 5; align-self: start; }
+@media (max-width: 1200px) {
+  .dj:has(.dj-waves[hidden]) > .dj-vis { grid-row: 3 / 5; }
+  .dj:has(.dj-vis[hidden]) > .dj-waves { grid-row: 3 / 5; }
+  .dj:has(.dj-waves[hidden]):has(.dj-vis[hidden]) > .dj-info { grid-row: 3 / 6; }
+}
+@media (max-width: 1000px) {
+  .dj:has(.dj-waves[hidden]) > .dj-vis, .dj:has(.dj-vis[hidden]) > .dj-waves, .dj:has(.dj-waves[hidden]):has(.dj-vis[hidden]) > .dj-info { grid-row: auto; }
+}
+
+/* the mixer lines up with the decks' videos and platters: same top, same height */
+.dj-body { --stage: clamp(200px, 23vh, 280px); }
+.dj-video { width: var(--stage); min-width: 0; min-height: 0; }
+.dj-platter { --size: var(--stage); }
+@media (min-width: 1001px) {
+  .dj-body { align-items: start; }
+  .dj-deck { align-items: start; }
+  .dj-deck > :not(.dj-stage) { height: var(--stage); align-self: start; }
+  .dj-mixer { height: var(--stage); box-sizing: border-box; padding: 10px 14px; align-items: center; }
+}
+/* YouTube decks: say why tempo, EQ and sync are off */
+.dj-knob[disabled], [data-ctl="pitch"][disabled], [data-act="sync"][disabled] { cursor: not-allowed; }
