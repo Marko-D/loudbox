@@ -1003,6 +1003,7 @@ function songMenu(anchor, id, { playlistId, qi } = {}) {
   const s = state.songs[id];
   const items = [
     { text: 'Start radio', run: () => startRadio(id) },
+    { text: 'Make a mix', run: () => mixPicker(id) },
     '-',
     { text: 'Play next', run: () => playNext(id) },
     { text: 'Add to queue', run: () => addToQueue(id) },
@@ -1052,6 +1053,38 @@ function modal(html, onMount) {
   onMount?.($('#modal-body'));
 }
 function closeModal() { $('#modal').hidden = true; }
+
+/* ---------------- make a mix ---------------- */
+const MIX_SHAPES = [
+  ['same', 'Same tempo', 'Songs close to this one\'s pace'],
+  ['build', 'Build up', 'Start slow, get faster'],
+  ['wind', 'Wind down', 'Start fast, slow down'],
+  ['peak', 'Peak', 'Build up, then wind down'],
+];
+function mixPicker(id) {
+  modal(`<h3>Make a mix</h3><p class="hint" style="margin:0">Similar songs to “${esc(meta(id).title)}”, blended into each other, in the order you pick.</p>
+    <div class="mix-shapes">${MIX_SHAPES.map(([k, t, h]) => `<button class="mix-shape" data-shape="${k}"><b>${t}</b><small>${h}</small></button>`).join('')}</div>
+    <div class="row"><button class="btn ghost" data-close>Cancel</button></div>`,
+  (el) => el.querySelectorAll('[data-shape]').forEach((b) => { b.onclick = () => { closeModal(); makeMix(id, b.dataset.shape); }; }));
+}
+async function makeMix(id, shape) {
+  toast('Making your mix…');
+  let list;
+  try { list = await fetchRadio(id); }
+  catch { return toast(location.protocol === 'file:' ? 'Mixes need the Loudbox app or Start Loudbox.cmd' : 'Couldn’t make a mix. Check your internet connection.'); }
+  const rest = [...new Set(list.map((x) => x.id))].filter((x) => x !== id).slice(0, 29);
+  // look up tempos, but don't keep you waiting more than 10 s: songs still unknown keep their place
+  const all = [id, ...rest];
+  await Promise.race([Promise.all(all.map((x) => tempoOf(x).catch(() => null))), new Promise((r) => setTimeout(r, 10000))]);
+  const order = MX.orderByShape(knownBpm(id), rest.map((x) => ({ id: x, bpm: knownBpm(x) })), shape);
+  finishBlend();
+  state.queue = [id, ...order]; state.qi = 0; state.radio = null; // a mix keeps its order, even with shuffle on
+  const turnedOn = state.mix.style === 'off';
+  if (turnedOn) state.mix.style = 'crossfade';
+  loadCurrent(true);
+  const known = all.filter((x) => knownBpm(x)).length;
+  toast(`Mix ready: ${all.length} songs, ${known} with a known tempo${turnedOn ? '. Crossfade is on' : ''}`);
+}
 function confirmBox(title, body, okText, onOk) {
   modal(`<h3>${esc(title)}</h3><p class="hint" style="margin:0">${esc(body)}</p><div class="row"><button class="btn ghost" data-close>Cancel</button><button class="btn" id="ok">${esc(okText)}</button></div>`,
     (el) => { $('#ok', el).onclick = () => { closeModal(); onOk(); }; $('#ok', el).focus(); });

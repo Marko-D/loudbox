@@ -20,10 +20,36 @@ Prefer the browser? Run it from source (see below) with `node server.js`.
 - **Search** songs and artists, with suggestions as you type (no API key needed)
 - **Library and playlists**: save songs, build playlists, import whole YouTube playlists by link
 - **Radio**: start a radio from any song for an endless queue of similar music
+- **Mixing**: blend each song into the next with a crossfade or another mix style, and **make a mix** of similar songs ordered by tempo
 - **Find lyrics**: one click searches the web for the song's lyrics
 - **Mini player**: shrink the window and it becomes a compact player; pin it on top of other windows
 - **Phone remote**: control Loudbox from your phone on the same Wi-Fi: play, pause, skip, volume, search and queue songs
 - Shuffle, repeat, queue, media keys, keyboard shortcuts
+
+## Mixing
+
+Turn on **Mixing** in the Queue page and pick a style:
+
+| Style | What it does |
+| --- | --- |
+| Crossfade | The next song fades in while the current one fades out (2–15 seconds, you choose) |
+| Long blend | A slow 20-second blend |
+| Quick mix | A fast 3-second blend |
+| Fade out, fade in | The song fades out, then the next one fades in |
+
+**Make a mix**: open a song's **⋯** menu and choose **Make a mix**. Loudbox finds about 25 similar songs and orders them by tempo:
+- **Same tempo**: songs close to this one's pace
+- **Build up**: slow to fast
+- **Wind down**: fast to slow
+- **Peak**: up, then down
+
+**Where the tempo comes from**:
+- Loudbox looks the song up by its title on Deezer's free public music catalogue.
+- Deezer doesn't know many remixes. For those, the Windows app can learn a song's tempo by listening to your PC's sound for 30 seconds while the song plays. The sound is analysed as it plays and never recorded.
+- Turn listening off with **Learn tempo by listening** in the Queue page.
+- The queue shows each known tempo, for example "126 BPM".
+
+Mixing blends songs; it doesn't beat-match. YouTube's player can't change a song's speed finely enough to line up beats.
 
 ## Phone remote
 
