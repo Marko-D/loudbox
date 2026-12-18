@@ -48,11 +48,13 @@ function defaultState() {
     playlists: [{ id: uid(), name: 'Starter mix', songIds: STARTER.map((s) => s[0]), createdAt: now }],
     queue: [], qi: -1, shuffle: false, repeat: 'off', volume: 80, muted: false,
     apiKey: '', recent: [], history: [], radio: null, autoRadio: true,
+    tempo: {}, mix: { style: 'off', len: 8, listen: true },
   };
 }
 let state;
 try { state = JSON.parse(localStorage.getItem(KEY)) || defaultState(); } catch { state = defaultState(); }
 state = Object.assign(defaultState(), state);
+state.mix = Object.assign({ style: 'off', len: 8, listen: true }, state.mix);
 // older versions kept only song ids; turn them into history entries
 if (!state.history.length && state.recent.length) {
   state.history = state.recent.map((id, i) => ({ id, title: state.songs[id]?.title || id, author: state.songs[id]?.author || '', playedAt: Date.now() - i * 60000, plays: 1 }));
@@ -311,6 +313,46 @@ const EQ = '<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></sp
 function thumbBox(id, cls = '', q = 'default') {
   return `<span class="thumb-box ${cls}"><img src="${thumb(id, q)}" alt="" loading="lazy"></span>`;
 }
+/* ---------------- song tempo ---------------- */
+const MX = window.LoudboxMix;
+const DEEZER_RETRY = 30 * 864e5; // a song Deezer didn't know is asked about again after 30 days
+const tempoPending = new Map();
+let tempoActive = 0; const tempoWaiting = [];
+function knownBpm(id) { return state.tempo[id]?.bpm ?? null; }
+function bpmText(id) { const b = knownBpm(id); return b ? Math.round(b) + ' BPM' : ''; }
+async function lookupDeezer(id) {
+  const m = meta(id);
+  const r = await fetch('/api/tempo?title=' + encodeURIComponent(m.title) + '&author=' + encodeURIComponent(m.author || ''));
+  if (!r.ok) throw new Error('tempo ' + r.status);
+  return (await r.json()).bpm ?? null;
+}
+// Tempo of a song: from the cache, else Deezer (at most 3 lookups at once). null = unknown.
+function tempoOf(id) {
+  const t = state.tempo[id];
+  if (t && (t.bpm || Date.now() - t.at < DEEZER_RETRY)) return Promise.resolve(t.bpm ?? null);
+  if (tempoPending.has(id)) return tempoPending.get(id);
+  const p = new Promise((resolve) => {
+    const run = async () => {
+      tempoActive++;
+      let bpm = null, ok = false;
+      try { bpm = await lookupDeezer(id); ok = true; } catch {}
+      tempoActive--; tempoWaiting.shift()?.();
+      if (ok && !state.tempo[id]?.bpm) { state.tempo[id] = { bpm, src: bpm ? 'deezer' : null, at: Date.now() }; save(); }
+      tempoPending.delete(id);
+      if (bpm && view.name === 'queue') render();
+      resolve(state.tempo[id]?.bpm ?? null);
+    };
+    tempoActive < 3 ? run() : tempoWaiting.push(run);
+  });
+  tempoPending.set(id, p);
+  return p;
+}
+// look up the current song and the next few, so the queue can show their tempo
+function prefetchTempos() {
+  if (location.protocol === 'file:') return;
+  state.queue.slice(Math.max(0, state.qi), state.qi + 6).forEach((id) => tempoOf(id));
+}
+
 function saveSong(r) {
   if (state.songs[r.id]) return false;
   state.songs[r.id] = { id: r.id, title: r.title, author: r.author, addedAt: Date.now() };
@@ -418,6 +460,7 @@ function loadCurrent(autoplay) {
   if (playerReady) autoplay ? player.loadVideoById(id) : player.cueVideoById(id);
   updateNowPlaying(); render();
   extendRadio();
+  prefetchTempos();
 }
 
 function togglePlay() {
@@ -681,6 +724,7 @@ function render() {
   }
 
   else if (view.name === 'queue') {
+    prefetchTempos();
     main.__ids = state.queue;
     const cur = currentId();
     const upcoming = state.queue.slice(state.qi + 1);
@@ -751,7 +795,7 @@ function queueList(indices) {
     return `<div class="track ${qi === cur ? 'playing' : ''}" data-id="${id}" data-q-row="${qi}">
       <div class="num">${qi === cur ? EQ : `<span class="idx">${qi - cur}</span>`}<button class="hover-play icon-btn small" data-jump="${qi}" aria-label="Play">${ICON.play}</button></div>
       <div class="main-col">${thumbBox(id)}<div class="tt"><div class="title">${esc(s.title)}</div><div class="artist">${esc(s.author)}</div></div></div>
-      <div class="col"></div><div class="when"></div>
+      <div class="col bpm">${bpmText(id)}</div><div class="when"></div>
       <button class="icon-btn more" data-more="${id}" data-qi="${qi}" aria-label="More options">${ICON.more}</button></div>`;
   }).join('')}</div>`;
 }

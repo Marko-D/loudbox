@@ -487,3 +487,4 @@ body.blurred .tb-brand { opacity: .6; }
 .rm-error { margin: 0; color: var(--danger); }
 #rm-body { display: flex; flex-direction: column; gap: 10px; }
 #rm-body .hint { margin: 0; }
+.track .col.bpm { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }

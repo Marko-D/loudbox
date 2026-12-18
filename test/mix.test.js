@@ -48,3 +48,17 @@ test('orderByShape peak rises then falls; wind reverses build', () => {
   assert.deepEqual(M.orderByShape(null, s, 'peak'), ['s0', 's2', 's4', 's3', 's1']);
   assert.deepEqual(M.orderByShape(null, s, 'wind'), M.orderByShape(null, s, 'build').reverse());
 });
+
+test('deezerQuery cleans YouTube titles', () => {
+  assert.equal(M.deezerQuery('Akon - Right Now (Na Na Na) [Official Video]', 'AkonVEVO'), 'Akon - Right Now (Na Na Na)');
+  assert.equal(M.deezerQuery('Levels', 'Avicii - Topic'), 'Levels Avicii');
+  assert.equal(M.deezerQuery('Titanium ft. Sia (Lyrics)', 'X'), 'Titanium X');
+});
+
+test('pickDeezerMatch matches remix to remix and original to original', () => {
+  const list = [{ id: 1, title: 'Mr. Saxobeat (Radio Edit)' }, { id: 2, title: 'Mr. Saxobeat (Maan Studio Remix)' }];
+  assert.equal(M.pickDeezerMatch(list, 'Alexandra Stan - Mr. Saxobeat (Maan Studio Remix)'), 2);
+  assert.equal(M.pickDeezerMatch(list, 'Alexandra Stan - Mr. Saxobeat (Sadrican 2026 Remix)'), null);
+  assert.equal(M.pickDeezerMatch(list, 'Alexandra Stan - Mr. Saxobeat'), 1);
+  assert.equal(M.pickDeezerMatch([], 'x'), null);
+});

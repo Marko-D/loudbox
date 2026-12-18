@@ -55,7 +55,39 @@
     return out;
   }
 
-  const api = { STYLES, styleLength, fadeGains, blendStart, normalizeBpm, tempoDistance, orderByShape };
+  // Turn a YouTube title into a Deezer search: drop "(Official Video)"-style tags and "ft." tails.
+  function deezerQuery(title, author) {
+    let t = String(title || '')
+      .replace(/[\[(][^\])]*\b(official|video|audio|lyrics?|visuali[sz]er|hd|4k)\b[^\])]*[\])]/gi, ' ')
+      .replace(/\s(ft|feat)\.?\s[^()[\]]*/gi, ' ')
+      .replace(/\s+/g, ' ').trim();
+    if (!t.includes(' - ')) {
+      const a = String(author || '').replace(/\s*-\s*Topic$/i, '').replace(/VEVO$/i, '').trim();
+      if (a) t += ' ' + a;
+    }
+    return t;
+  }
+
+  // "(Maan Studio Remix)" → "maan studio"; null when the title isn't a remix
+  function remixer(title) {
+    const m = String(title).match(/[\[(]([^\])]*?)\s*\b(remix|bootleg)\b[^\])]*[\])]/i) || String(title).match(/-\s*([^-()]*?)\s*\b(remix|bootleg)\b/i);
+    if (!m) return /\b(remix|bootleg)\b/i.test(title) ? '' : null;
+    return m[1].replace(/\b(19|20)\d\d\b/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+
+  // First Deezer result that is the same kind of version: the original for an original,
+  // the same remixer's remix for a remix.
+  function pickDeezerMatch(results, ytTitle) {
+    const want = remixer(ytTitle);
+    for (const r of results || []) {
+      const got = remixer(r.title || '');
+      if (want === null && got === null) return r.id;
+      if (want && got && (got.includes(want) || want.includes(got))) return r.id;
+    }
+    return null;
+  }
+
+  const api = { STYLES, styleLength, fadeGains, blendStart, normalizeBpm, tempoDistance, orderByShape, deezerQuery, pickDeezerMatch };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.LoudboxMix = api;
 })(this);

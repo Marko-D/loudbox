@@ -1,3 +1,4 @@
+const { tempoLookup } = require('./deezer');
 // Keyless YouTube search: reads the public results page and pulls out the videos.
 // Used by both the desktop app and server.js, served to the page at /api/search?q=...
 const HEADERS = {
@@ -105,6 +106,18 @@ async function radio(videoId) {
 // Shared HTTP handler: returns true when it answered the request.
 async function handleApi(req, res) {
   const u = new URL(req.url, 'http://x');
+  if (u.pathname === '/api/tempo') {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const bpm = await tempoLookup((u.searchParams.get('title') || '').slice(0, 300), (u.searchParams.get('author') || '').slice(0, 200));
+      res.end(JSON.stringify({ bpm }));
+    } catch (e) {
+      res.statusCode = 502;
+      res.end(JSON.stringify({ error: 'Tempo lookup failed' }));
+    }
+    return true;
+  }
   if (!['/api/search', '/api/suggest', '/api/radio'].includes(u.pathname)) return false;
   const q = (u.searchParams.get('q') || '').trim().slice(0, 200);
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
