@@ -22,7 +22,16 @@ Prefer the browser? Run it from source (see below) with `node server.js`.
 - **Radio**: start a radio from any song for an endless queue of similar music
 - **Find lyrics**: one click searches the web for the song's lyrics
 - **Mini player**: shrink the window and it becomes a compact player; pin it on top of other windows
+- **Phone remote**: control Loudbox from your phone on the same Wi-Fi: play, pause, skip, volume, search and queue songs
 - Shuffle, repeat, queue, media keys, keyboard shortcuts
+
+## Phone remote
+
+1. In Loudbox, click the **phone icon** in the title bar and turn on **Control Loudbox from your phone**.
+2. Scan the QR code with your phone's camera. The remote opens in your phone's browser; nothing to install.
+3. Your phone must be on the same Wi-Fi as your PC. The first time, Windows may ask whether to allow Loudbox on networks: allow it on **private networks**.
+
+The music keeps playing on your PC; your phone is the remote. The remote is off every time Loudbox starts, and nothing is open to your network while it's off. Turning it off disconnects every phone, and the next time you turn it on you get a new QR code (old links stop working).
 
 ## Keyboard shortcuts
 
