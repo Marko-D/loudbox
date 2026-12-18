@@ -408,7 +408,7 @@
   const mmss = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   // the waveforms show unless the Waveform switch in the header is off (remembered between visits)
   let waveOn = localStorage.getItem('loudbox-dj-waveform') === 'on'; // hidden until switched on
-  let laneKey = '';
+  let laneKey = null; // null, not '': with the waveforms off the key is '' and they must still be hidden the first time
   function lanes() {
     const show = waveOn ? SIDES : [], key = show.join('');
     if (key === laneKey) return;
