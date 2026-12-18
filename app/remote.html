@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#100e1a">
+<title>Loudbox Remote</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Figtree:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="remote.css">
+</head>
+<body>
+<header class="top">
+  <span class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8.5v7l6-3.5z"/></svg>Loudbox Remote</span>
+  <span class="status" id="status">Connecting…</span>
+</header>
+
+<section class="expired" id="expired" hidden>
+  <strong>This link expired.</strong>
+  <p>Scan the QR code again. In Loudbox on your PC, open <b>Phone remote</b> in the title bar.</p>
+</section>
+
+<main id="main" hidden>
+  <section class="now">
+    <div class="cover"><img id="cover" alt=""><div class="cover-empty" id="cover-empty">Nothing playing</div></div>
+    <div class="title" id="title">Nothing playing</div>
+    <div class="artist" id="artist">Pick a song below</div>
+    <div class="seek">
+      <span id="cur">0:00</span>
+      <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position">
+      <span id="dur">0:00</span>
+    </div>
+    <div class="controls">
+      <button class="ctl" id="prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zm3.5 7L19 5v14z"/></svg></button>
+      <button class="play" id="play" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M7 4.5v15L20 12z"/></svg></button>
+      <button class="ctl" id="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM5 5l9.5 7L5 19z"/></svg></button>
+    </div>
+    <label class="vol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg>
+      <input type="range" id="volume" min="0" max="100" value="100" aria-label="Volume"></label>
+  </section>
+
+  <section class="block">
+    <form id="search-form" class="search" role="search">
+      <input type="search" id="q" placeholder="Search songs or artists" autocomplete="off" enterkeyhint="search" aria-label="Search songs or artists">
+      <button class="btn">Search</button>
+    </form>
+    <div id="results" class="list"></div>
+  </section>
+
+  <section class="block">
+    <h2>Next up</h2>
+    <div id="upnext" class="list"><p class="hint">Nothing queued.</p></div>
+  </section>
+</main>
+
+<div class="toast" id="toast" hidden></div>
+<script src="remote.js"></script>
+</body>
+</html>

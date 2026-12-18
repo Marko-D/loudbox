@@ -66,11 +66,23 @@ function setup(t, extra = {}) {
   return { server, commands, clientCounts };
 }
 
-test('requests without the token get 403', async (t) => {
+test('live data, commands, search and the key check need the token', async (t) => {
   const { server } = setup(t);
   const { url } = await server.start();
-  const base = new URL(url);
-  assert.equal((await req(`${base.origin}/remote`)).status, 403);
+  const base = new URL(url).origin;
+  assert.equal((await req(`${base}/remote/events`)).status, 403);
+  assert.equal((await req(`${base}/remote/cmd`, { method: 'POST', body: '{"type":"next"}' })).status, 403);
+  assert.equal((await req(`${base}/api/search?q=x`)).status, 403);
+  assert.equal((await req(`${base}/remote/check?k=wrong`)).status, 403);
+  assert.equal((await req(`${base}/remote/check?k=${new URL(url).searchParams.get('k')}`)).status, 204);
+});
+
+test('the remote page itself loads without the token, so an old link can say it expired', async (t) => {
+  const { server } = setup(t);
+  const { url } = await server.start();
+  const res = await req(`${new URL(url).origin}/remote?k=old`);
+  assert.equal(res.status, 200);
+  assert.match(res.type, /text\/html/);
 });
 
 test('the remote page is served with the token', async (t) => {
@@ -87,7 +99,7 @@ test('a token from before restarting the remote is rejected', async (t) => {
   await server.stop();
   const second = await server.start();
   const oldKey = new URL(first.url).searchParams.get('k');
-  const res = await req(`${new URL(second.url).origin}/remote?k=${oldKey}`);
+  const res = await req(`${new URL(second.url).origin}/remote/check?k=${oldKey}`);
   assert.equal(res.status, 403);
 });
 

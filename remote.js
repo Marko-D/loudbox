@@ -79,12 +79,14 @@ function createRemoteServer({ appDir, handleApi, onCommand, onClientsChange = ()
 
   async function handle(req, res) {
     const u = new URL(req.url, 'http://x');
-    if (!keyOk(req, u)) return send(res, 403, 'text/plain', 'Forbidden');
-
+    // The page's own files hold no player data and can't control anything, so they load
+    // without the key; that lets an old link show "This link expired" instead of a bare error.
     const file = req.method === 'GET' && FILES[u.pathname];
     if (file) {
       return fs.readFile(path.join(appDir, file[0]), (err, data) => (err ? send(res, 404, 'text/plain', 'Not found') : send(res, 200, file[1], data)));
     }
+    if (!keyOk(req, u)) return send(res, 403, 'text/plain', 'Forbidden');
+    if (req.method === 'GET' && u.pathname === '/remote/check') { res.writeHead(204); return res.end(); }
     if (req.method === 'GET' && u.pathname === '/remote/events') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
       res.write(`data: ${JSON.stringify(lastState)}\n\n`);
