@@ -1,0 +1,363 @@
+/* Loudbox DJ screen: layout, controls, waveforms and the song picker.
+   The deck engines and mixer live in dj.js (window.LoudboxDJ). */
+(function () {
+  const DJ = window.LoudboxDJ, DM = window.LoudboxDJMath;
+  const { decks, mixer } = DJ;
+  const SIDES = ['A', 'B'];
+  const other = (s) => (s === 'A' ? 'B' : 'A');
+  let root = null, isOpen = false, raf = 0, pickSide = 'A', pickTab = 'search';
+  const sessionFiles = []; // browser version: files picked this session
+  const upNext = [];       // auto mix list: {kind:'yt', id} | {kind:'pc', item} | {kind:'file', file}
+  const $$ = (sel, el = root) => el.querySelector(sel);
+  const field = (side, f) => root.querySelector(`[data-side="${side}"] [data-f="${f}"], [data-f="${f}"][data-side="${side}"]`);
+
+  const SVG = {
+    play: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>',
+    close: '<svg viewBox="0 0 24 24"><path d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></svg>',
+  };
+
+  const knob = (side, band, label) => `<div class="dj-knob-wrap"><div class="dj-knob" role="slider" tabindex="0" data-side="${side}" data-band="${band}"
+      aria-label="Deck ${side} ${label}" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0" title="Drag up or down. Double-click to reset."><i></i></div><small>${label}</small></div>`;
+
+  function deckHtml(s) {
+    return `<div class="dj-deck" data-side="${s}">
+      <div class="dj-pitch"><output data-f="pitchv">0.0%</output>
+        <div class="dj-vf"><input type="range" class="dj-vfader" data-ctl="pitch" data-side="${s}" min="-1" max="1" step="0.005" value="0" aria-label="Deck ${s} tempo" title="Tempo ±8%. Double-click to reset."></div>
+        <small>Tempo</small></div>
+      <div class="dj-stage">
+        <div class="dj-platter" data-f="platter" title="Drag to nudge"><div class="dj-label"><span>${s}</span></div></div>
+        <div class="dj-video" data-f="video" hidden></div>
+        <button class="dj-load" data-act="load" data-side="${s}">Load a song</button>
+      </div>
+    </div>`;
+  }
+  const channel = (s) => `<div class="dj-ch" data-side="${s}">
+      ${knob(s, 'high', 'High')}${knob(s, 'mid', 'Mid')}${knob(s, 'low', 'Low')}
+      <div class="dj-vol"><div class="dj-meter"><i data-f="meter"></i></div>
+        <div class="dj-vf"><input type="range" class="dj-vfader" data-ctl="fader" data-side="${s}" min="0" max="1" step="0.01" value="${decks[s].fader}" aria-label="Deck ${s} volume"></div></div>
+      <small>Volume</small></div>`;
+  const transport = (s) => `<div class="dj-tr" data-side="${s}">
+      <button class="dj-btn" data-act="sync" data-side="${s}" title="Match the other deck's tempo and beat">Sync</button>
+      <button class="dj-btn dj-play" data-act="play" data-side="${s}" aria-label="Play deck ${s}">${SVG.play}</button>
+      <button class="dj-btn" data-act="cue" data-side="${s}" title="Paused: set the cue point here. Playing: go back to it.">Cue</button></div>`;
+
+  function build() {
+    root = document.createElement('section');
+    root.id = 'dj'; root.className = 'dj'; root.hidden = true;
+    root.setAttribute('aria-label', 'DJ mix');
+    root.innerHTML = `
+      <div class="dj-head">
+        <button class="dj-icon" id="dj-close" aria-label="Close DJ mix" title="Close (Esc)">${SVG.close}</button>
+        <h2>DJ mix</h2>
+        <div class="dj-auto" id="dj-auto"></div>
+      </div>
+      <div class="dj-waves">
+        ${SIDES.map((s) => `<canvas class="dj-wave" data-side="${s}" aria-hidden="true"></canvas>`).join('')}
+        <div class="dj-playhead"></div>
+      </div>
+      <div class="dj-info">${SIDES.map((s) => `<div class="dj-track" data-side="${s}">
+          <span class="dj-letter">${s}</span><span class="dj-name" data-f="name">Empty deck</span>
+          <span class="dj-bpm" data-f="bpm"></span><span class="dj-left" data-f="left"></span>
+          <canvas class="dj-over" data-side="${s}" title="Click to jump"></canvas></div>`).join('')}</div>
+      <div class="dj-body">${deckHtml('A')}<div class="dj-mixer">${channel('A')}${channel('B')}</div>${deckHtml('B')}</div>
+      <div class="dj-transport">${transport('A')}
+        <div class="dj-xf"><input type="range" id="dj-xf" min="-1" max="1" step="0.01" value="${mixer.x}" aria-label="Crossfader: deck A to deck B" title="Double-click to centre"><div class="dj-xf-labels"><span>A</span><span>B</span></div></div>
+        ${transport('B')}</div>
+      <div class="dj-picker" id="dj-picker" hidden>
+        <div class="dj-pk" role="dialog" aria-modal="true" aria-labelledby="dj-pk-title">
+          <div class="dj-pk-head"><h3 id="dj-pk-title">Load a song</h3><button class="dj-icon" data-act="pk-close" aria-label="Close">${SVG.close}</button></div>
+          <div class="dj-tabs" role="tablist">
+            <button role="tab" data-tab="search">Search</button><button role="tab" data-tab="library">Library</button><button role="tab" data-tab="pc">This PC</button>
+          </div>
+          <div class="dj-pk-body" id="dj-pk-body"></div>
+        </div>
+      </div>`;
+    document.body.appendChild(root);
+    wire();
+  }
+
+  /* ---------------- controls ---------------- */
+  function setKnob(el, v) {
+    v = Math.max(-1, Math.min(1, Math.round(v * 100) / 100));
+    el.setAttribute('aria-valuenow', v);
+    el.setAttribute('aria-valuetext', `${DM.eqDb(v) > 0 ? '+' : ''}${DM.eqDb(v).toFixed(1)} dB`);
+    el.style.setProperty('--v', v);
+    const d = decks[el.dataset.side]; d.eq[el.dataset.band] = v; DJ.applyEq(d);
+  }
+  function setPitchUi(side, p) {
+    DJ.setPitch(side, p);
+    const inp = root.querySelector(`[data-ctl="pitch"][data-side="${side}"]`); inp.value = decks[side].pitch;
+  }
+
+  async function act(name, side) {
+    const d = decks[side], e = d.engine;
+    if (name === 'load') return openPicker(side);
+    if (!e) return toast(`Load a song on deck ${side} first`);
+    if (name === 'play') { e.playing ? e.pause() : e.play(); }
+    if (name === 'cue') { if (e.playing) { e.pause(); e.seek(e.cuePoint); } else { e.cuePoint = e.time; toast(`Cue point set on deck ${side}`); } }
+    if (name === 'sync') { const msg = DJ.sync(side); if (msg) toast(msg); else { setPitchUi(side, d.pitch); toast(`Deck ${side} synced to deck ${other(side)}`); } }
+  }
+
+  function wire() {
+    $$('#dj-close').onclick = close;
+    root.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-act]');
+      if (b) { if (b.dataset.act === 'pk-close') return closePicker(); return act(b.dataset.act, b.dataset.side); }
+      const tab = ev.target.closest('[data-tab]'); if (tab) { pickTab = tab.dataset.tab; renderPicker(); return; }
+      if (ev.target.id === 'dj-picker') closePicker(); // click outside the dialog
+    });
+    root.addEventListener('input', (ev) => {
+      const t = ev.target;
+      if (t.dataset.ctl === 'pitch') DJ.setPitch(t.dataset.side, Number(t.value));
+      if (t.dataset.ctl === 'fader') { decks[t.dataset.side].fader = Number(t.value); DJ.applyGains(); }
+      if (t.id === 'dj-xf') { mixer.x = Number(t.value); DJ.applyGains(); }
+    });
+    root.addEventListener('dblclick', (ev) => {
+      const t = ev.target;
+      if (t.dataset.ctl === 'pitch') setPitchUi(t.dataset.side, 0);
+      if (t.id === 'dj-xf') { t.value = 0; mixer.x = 0; DJ.applyGains(); }
+      const k = t.closest('.dj-knob'); if (k) setKnob(k, 0);
+    });
+    // knobs: drag up/down, arrow keys
+    root.querySelectorAll('.dj-knob').forEach((k) => {
+      setKnob(k, 0);
+      k.addEventListener('pointerdown', (ev) => {
+        k.setPointerCapture(ev.pointerId);
+        const y0 = ev.clientY, v0 = Number(k.getAttribute('aria-valuenow'));
+        const move = (e2) => setKnob(k, v0 + (y0 - e2.clientY) / 120);
+        const up = () => { k.removeEventListener('pointermove', move); k.removeEventListener('pointerup', up); };
+        k.addEventListener('pointermove', move); k.addEventListener('pointerup', up);
+      });
+      k.addEventListener('keydown', (ev) => {
+        const step = { ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05 }[ev.key];
+        if (step) { ev.preventDefault(); setKnob(k, Number(k.getAttribute('aria-valuenow')) + step); }
+      });
+    });
+    // platters: drag to nudge a PC song forwards or back
+    SIDES.forEach((s) => {
+      const p = field(s, 'platter');
+      p.addEventListener('pointerdown', (ev) => {
+        const e = decks[s].engine; if (e?.kind !== 'local') return;
+        p.setPointerCapture(ev.pointerId); let x = ev.clientX;
+        const move = (e2) => { e.seek(e.time + (e2.clientX - x) * 0.004); x = e2.clientX; };
+        const up = () => { p.removeEventListener('pointermove', move); p.removeEventListener('pointerup', up); };
+        p.addEventListener('pointermove', move); p.addEventListener('pointerup', up);
+      });
+      // overview: click to jump
+      root.querySelector(`.dj-over[data-side="${s}"]`).addEventListener('click', (ev) => {
+        const e = decks[s].engine; if (!e?.duration) return;
+        const r = ev.currentTarget.getBoundingClientRect();
+        e.seek(((ev.clientX - r.left) / r.width) * e.duration);
+      });
+    });
+    window.addEventListener('resize', () => { if (isOpen) sizeCanvases(); });
+    // while the DJ screen is open, the normal player's shortcuts are off; Esc closes
+    window.addEventListener('keydown', (ev) => {
+      if (!isOpen) return;
+      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopImmediatePropagation(); return $$('#dj-picker').hidden ? close() : closePicker(); }
+      if (!/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName) && !ev.target.isContentEditable) ev.stopImmediatePropagation();
+    }, true);
+  }
+
+  /* ---------------- song picker ---------------- */
+  function openPicker(side) {
+    pickSide = side;
+    $$('#dj-pk-title').textContent = `Load a song on deck ${side}`;
+    $$('#dj-picker').hidden = false;
+    renderPicker();
+  }
+  function closePicker() { $$('#dj-picker').hidden = true; }
+
+  const row = (attrs, title, sub, extra = '') => `<div class="dj-row" ${attrs}>
+      <div class="dj-row-t"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>${extra}
+      <button class="dj-mini" data-to="A">Deck A</button><button class="dj-mini" data-to="B">Deck B</button>
+      <button class="dj-mini ghost" data-to="next" title="Add to the auto mix list">Add to auto mix</button></div>`;
+  const songSub = (id) => [meta(id).author, bpmText(id)].filter(Boolean).join(', ');
+
+  async function renderPicker() {
+    root.querySelectorAll('[data-tab]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === pickTab)));
+    const body = $$('#dj-pk-body');
+    if (pickTab === 'search') {
+      body.innerHTML = `<form class="dj-search" id="dj-search"><input type="search" placeholder="Search songs or artists" aria-label="Search songs or artists" value="${esc(body.dataset.q || '')}"><button class="dj-mini">Search</button></form><div class="dj-list" id="dj-results">${body.dataset.q ? '' : '<p class="dj-empty">Search YouTube for a song to load on a deck.</p>'}</div>`;
+      const form = $$('#dj-search', body);
+      form.onsubmit = async (ev) => {
+        ev.preventDefault();
+        const q = form.querySelector('input').value.trim(); if (!q) return;
+        body.dataset.q = q;
+        const out = $$('#dj-results', body); out.innerHTML = '<p class="dj-empty">Searching…</p>';
+        try {
+          const r = await (await fetch('/api/search?q=' + encodeURIComponent(q))).json();
+          if (!Array.isArray(r) || !r.length) { out.innerHTML = '<p class="dj-empty">No songs found. Try other words.</p>'; return; }
+          r.forEach((x) => { if (!state.songs[x.id]) cache[x.id] = x; });
+          out.innerHTML = r.map((x) => row(`data-kind="yt" data-id="${x.id}"`, x.title, songSub(x.id))).join('');
+        } catch { out.innerHTML = '<p class="dj-empty">Search didn’t work. Check your internet connection.</p>'; }
+      };
+      if (body.dataset.q) form.requestSubmit();
+      setTimeout(() => form.querySelector('input').focus(), 0);
+    } else if (pickTab === 'library') {
+      const songs = Object.values(state.songs).sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+      body.innerHTML = `<div class="dj-list">${songs.length ? songs.map((x) => row(`data-kind="yt" data-id="${x.id}"`, x.title, songSub(x.id))).join('') : '<p class="dj-empty">Your library is empty. Save songs with the + button to see them here.</p>'}</div>`;
+    } else {
+      const desktop = !!window.loudboxDJ;
+      const items = desktop ? await window.loudboxDJ.list() : sessionFiles;
+      body.innerHTML = `<div class="dj-pc-add">${desktop
+        ? '<button class="dj-mini" id="dj-add-files">Add songs from this PC…</button><small>MP3, WAV, FLAC, M4A, AAC, OGG or Opus</small>'
+        : '<label class="dj-mini">Choose songs from this PC…<input type="file" id="dj-file" accept="audio/*,.flac,.opus" multiple hidden></label><small>In the browser version, chosen songs are kept until you close the page.</small>'}</div>
+        <div class="dj-list">${items.length ? items.map((x, i) => desktop
+          ? row(`data-kind="pc" data-path="${esc(x.path)}"`, x.name, [bpmText('local:' + x.path), x.path].filter(Boolean).join(', '),
+            `<button class="dj-mini ghost" data-remove="${esc(x.path)}" title="Remove from this list (the file stays on your PC)">Remove</button>`)
+          : row(`data-kind="file" data-i="${i}"`, x.name.replace(/\.[^.]+$/, ''), '')).join('')
+          : '<p class="dj-empty">No songs from this PC yet. Add some to load them on a deck.</p>'}</div>`;
+      const add = $$('#dj-add-files', body);
+      if (add) add.onclick = async () => { const got = await window.loudboxDJ.pick(); if (got.length) toast(`Added ${got.length} song${got.length > 1 ? 's' : ''}`); renderPicker(); };
+      const fileIn = $$('#dj-file', body);
+      if (fileIn) fileIn.onchange = () => { sessionFiles.push(...fileIn.files); renderPicker(); };
+    }
+    body.onclick = (ev) => {
+      const rm = ev.target.closest('[data-remove]');
+      if (rm) { window.loudboxDJ.remove(rm.dataset.remove).then(renderPicker); return; }
+      const b = ev.target.closest('[data-to]'); if (!b) return;
+      const entry = entryFromRow(b.closest('.dj-row'));
+      if (b.dataset.to === 'next') { upNext.push(entry); toast('Added to auto mix'); window.LoudboxDJAuto?.render(); return; }
+      closePicker();
+      loadEntry(b.dataset.to, entry);
+    };
+  }
+  function entryFromRow(r) {
+    if (r.dataset.kind === 'yt') return { kind: 'yt', id: r.dataset.id };
+    if (r.dataset.kind === 'pc') return { kind: 'pc', item: { path: r.dataset.path, name: r.querySelector('b').textContent } };
+    return { kind: 'file', file: sessionFiles[Number(r.dataset.i)] };
+  }
+  // load a song (from any source) on a deck
+  async function loadEntry(side, entry) {
+    const btn = root.querySelector(`.dj-load[data-side="${side}"]`);
+    btn.textContent = 'Loading…'; btn.disabled = true;
+    const ytBox = () => field(side, 'video');
+    try {
+      decks[side].engine?.pause();
+      if (entry.kind === 'yt') await DJ.loadYouTube(side, entry.id, ytBox);
+      else if (entry.kind === 'pc') await DJ.loadLocal(side, entry.item, ytBox);
+      else await DJ.loadFile(side, entry.file, ytBox);
+      setPitchUi(side, 0);
+      return true;
+    } catch (e) {
+      toast(e.message || 'Can’t load that song');
+      if (/not found/i.test(e.message || '') && !$$('#dj-picker').hidden) renderPicker();
+      return false;
+    } finally { btn.disabled = false; btn.textContent = 'Load a song'; }
+  }
+
+  /* ---------------- drawing ---------------- */
+  const dpr = () => window.devicePixelRatio || 1;
+  function sizeCanvases() {
+    root.querySelectorAll('canvas').forEach((c) => { c.width = Math.max(1, Math.round(c.clientWidth * dpr())); c.height = Math.max(1, Math.round(c.clientHeight * dpr())); });
+  }
+  const css = (name) => getComputedStyle(root).getPropertyValue(name).trim();
+
+  function drawWave(c, d, color) {
+    const g = c.getContext('2d'), W = c.width, H = c.height, e = d.engine;
+    g.clearRect(0, 0, W, H);
+    const note = (t) => { g.fillStyle = css('--muted'); g.font = `${13 * dpr()}px ${css('--body')}`; g.textAlign = 'center'; g.fillText(t, W / 2, H / 2 + 4 * dpr()); };
+    if (!e) return note(`Load a song on deck ${d.side}`);
+    if (e.kind !== 'local' || !e.peaks) return note('YouTube songs have no waveform. Volume and crossfader still work.');
+    const span = 8 * e.rate, t0 = e.time - span / 2, pps = 150, perX = (span * pps) / W, mid = H / 2;
+    for (let x = 0; x < W; x += 2) {
+      let m = 0;
+      const a = Math.floor((t0 * pps) + x * perX), b = Math.max(a + 1, Math.floor((t0 * pps) + (x + 2) * perX));
+      for (let i = Math.max(0, a); i < b && i < e.peaks.length; i++) if (e.peaks[i] > m) m = e.peaks[i];
+      const h = Math.min(1, m) * (H * 0.92);
+      g.globalAlpha = x < W / 2 ? 0.45 : 1;
+      g.fillStyle = color;
+      g.fillRect(x, mid - h / 2, 1.5, h);
+    }
+    g.globalAlpha = 1;
+    if (e.bpm) {
+      const period = 60 / e.bpm;
+      for (let k = Math.ceil((t0 - e.phase) / period); ; k++) {
+        const t = e.phase + k * period, x = ((t - t0) / span) * W;
+        if (x > W) break;
+        g.fillStyle = k % 4 === 0 ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.18)';
+        g.fillRect(Math.round(x), 0, k % 4 === 0 ? 2 : 1, H);
+      }
+    }
+  }
+  function drawOverview(c, d, color) {
+    const g = c.getContext('2d'), W = c.width, H = c.height, e = d.engine;
+    g.clearRect(0, 0, W, H);
+    if (!e || !e.duration) return;
+    if (e.kind === 'local' && e.peaks) {
+      if (e._ovW !== W || e._ovFor !== e.peaks) {
+        const per = e.peaks.length / W; e._ov = new Float32Array(W);
+        for (let x = 0; x < W; x++) { let m = 0; for (let i = Math.floor(x * per); i < Math.floor((x + 1) * per); i++) if (e.peaks[i] > m) m = e.peaks[i]; e._ov[x] = m; }
+        e._ovW = W; e._ovFor = e.peaks;
+      }
+      const px = (e.time / e.duration) * W;
+      for (let x = 0; x < W; x++) { const h = Math.min(1, e._ov[x]) * H; g.globalAlpha = x < px ? 0.4 : 0.9; g.fillStyle = color; g.fillRect(x, (H - h) / 2, 1, h); }
+      g.globalAlpha = 1;
+    } else {
+      g.fillStyle = css('--line'); g.fillRect(0, H / 2 - 1, W, 2);
+      g.fillStyle = color; g.fillRect(0, H / 2 - 1, (e.time / e.duration) * W, 2);
+    }
+    g.fillStyle = css('--text'); g.fillRect(Math.round((e.time / e.duration) * W), 0, 2 * dpr(), H);
+  }
+
+  const mmss = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  function frame() {
+    if (!isOpen) return;
+    for (const s of SIDES) {
+      const d = decks[s], e = d.engine, color = css(s === 'A' ? '--deck-a' : '--deck-b');
+      drawWave(root.querySelector(`.dj-wave[data-side="${s}"]`), d, color);
+      drawOverview(root.querySelector(`.dj-over[data-side="${s}"]`), d, color);
+      field(s, 'name').textContent = e ? d.title : 'Empty deck';
+      const bpm = e?.bpm ? e.bpm * (e.kind === 'local' ? e.rate : 1) : null;
+      field(s, 'bpm').textContent = bpm ? `${bpm.toFixed(1)} BPM` : e ? 'Tempo unknown' : '';
+      field(s, 'left').textContent = e?.duration ? `−${mmss(e.duration - e.time)}` : '';
+      field(s, 'pitchv').textContent = `${d.pitch >= 0 ? '+' : '−'}${Math.abs(d.pitch * DM.PITCH_RANGE * 100).toFixed(1)}%`;
+      const yt = e?.kind === 'yt';
+      field(s, 'video').hidden = !yt; field(s, 'platter').hidden = yt;
+      root.querySelector(`.dj-deck[data-side="${s}"]`).classList.toggle('is-yt', yt);
+      root.querySelectorAll(`[data-side="${s}"][data-ctl="pitch"], .dj-knob[data-side="${s}"], [data-act="sync"][data-side="${s}"]`).forEach((el) => {
+        el.toggleAttribute('disabled', yt); el.classList.toggle('off', yt);
+        if (el.classList.contains('dj-knob')) el.tabIndex = yt ? -1 : 0;
+      });
+      if (!yt && e) field(s, 'platter').style.setProperty('--turn', `${(e.time * 200) % 360}deg`); // 33⅓ rpm
+      const lvl = e?.level?.(); field(s, 'meter').style.setProperty('--lvl', lvl == null ? 0 : Math.min(1, lvl * 2.2));
+      const play = root.querySelector(`[data-act="play"][data-side="${s}"]`), on = !!e?.playing;
+      if (play.dataset.on !== String(on)) { play.dataset.on = String(on); play.innerHTML = on ? SVG.pause : SVG.play; play.setAttribute('aria-label', `${on ? 'Pause' : 'Play'} deck ${s}`); }
+    }
+    const xf = $$('#dj-xf'); if (Number(xf.value) !== mixer.x && document.activeElement !== xf) xf.value = mixer.x;
+    raf = requestAnimationFrame(frame);
+  }
+
+  /* ---------------- open / close ---------------- */
+  function open() {
+    if (!root) build();
+    if (typeof finishBlend === 'function') finishBlend();
+    if (typeof player !== 'undefined' && player && isPlaying) player.pauseVideo(); // the DJ screen takes over the speakers
+    closeMenu?.();
+    root.hidden = false; isOpen = true;
+    document.body.classList.add('dj-open');
+    $('#tb-dj')?.setAttribute('aria-pressed', 'true');
+    DJ.audio();
+    sizeCanvases();
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
+    window.LoudboxDJAuto?.render();
+    $$('#dj-close').focus();
+  }
+  function close() {
+    if (!root || !isOpen) return;
+    window.LoudboxDJAuto?.stop();
+    DJ.stopAll();
+    closePicker();
+    root.hidden = true; isOpen = false;
+    document.body.classList.remove('dj-open');
+    $('#tb-dj')?.setAttribute('aria-pressed', 'false');
+    cancelAnimationFrame(raf);
+    $('#tb-dj')?.focus();
+  }
+  const toggle = () => (isOpen ? close() : open());
+
+  window.LoudboxDJUI = { open, close, toggle, loadEntry, upNext, get isOpen() { return isOpen; }, get root() { return root; } };
+  $('#tb-dj')?.addEventListener('click', toggle);
+})();

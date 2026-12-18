@@ -148,7 +148,7 @@
     const eng = useEngine(d, 'local', ytBox);
     eng.pause();
     try { await eng.load(r.data, 'local:' + item.path); }
-    catch { d.engine = null; throw new Error('Can’t play that file. Try an MP3, WAV, FLAC, M4A or OGG.'); }
+    catch { if (!eng.url) d.engine = null; throw new Error('Can’t play that file. Try an MP3, WAV, FLAC, M4A or OGG.'); } // a song already on the deck stays
     Object.assign(d, { title: item.name, key: 'local:' + item.path, pitch: 0 });
     applyEq(d); applyGains();
   }
@@ -159,7 +159,7 @@
     eng.pause();
     const key = 'file:' + file.name + ':' + file.size;
     try { await eng.load(await file.arrayBuffer(), key); }
-    catch { d.engine = null; throw new Error('Can’t play that file. Try an MP3, WAV, FLAC, M4A or OGG.'); }
+    catch { if (!eng.url) d.engine = null; throw new Error('Can’t play that file. Try an MP3, WAV, FLAC, M4A or OGG.'); } // a song already on the deck stays
     Object.assign(d, { title: file.name.replace(/\.[^.]+$/, ''), key, pitch: 0 });
     applyEq(d); applyGains();
   }

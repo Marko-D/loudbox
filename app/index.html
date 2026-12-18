@@ -11,6 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="dj.css">
 </head>
 <body>
 <header class="titlebar" id="titlebar">
@@ -21,6 +22,7 @@
     <kbd>Ctrl K</kbd>
     <div class="suggest" id="suggest" hidden></div>
   </form>
+  <button class="tb-dj" id="tb-dj" aria-pressed="false" title="Open the DJ mixing screen"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 2a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm0 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm0 2a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/></svg>DJ mix</button>
   <div class="tb-drag"></div>
   <div class="win-controls" id="win-controls" hidden>
     <button class="wc remote" id="win-remote" title="Phone remote" aria-label="Phone remote" hidden><svg viewBox="0 0 24 24"><path d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 2v16h10V4zm3.5 13h3v1.5h-3z"/></svg></button>
@@ -106,5 +108,6 @@
 <script src="app.js"></script>
 <script src="djmath.js"></script>
 <script src="dj.js"></script>
+<script src="djui.js"></script>
 </body>
 </html>
