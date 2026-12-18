@@ -67,7 +67,9 @@ Press **DJ mix** in the title bar to open two decks, A and B, with a mixer betwe
 - **Cue**: while paused, sets the cue point; while playing, jumps back to it
 - drag the platter to nudge the song forwards or back
 
-**YouTube songs** show their video on the deck and get **Play**, **Cue**, volume and the crossfader. YouTube's player can't change speed or EQ, and they have no waveform row.
+**YouTube songs** show their video on the deck and get **Play**, **Cue**, volume and the crossfader. YouTube's player can't change speed or EQ, and they have no waveform.
+
+The **Waveform** switch at the top right shows or hides the waveforms. Loudbox remembers your choice.
 
 The **eject** button on a deck's title card removes its song.
 

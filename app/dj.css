@@ -425,3 +425,12 @@
 /* waveform rows only for decks that have one */
 .dj-waves[hidden], .dj-wave[hidden] { display: none; }
 .dj-waves.is-single { grid-template-rows: minmax(0, 1fr); height: clamp(80px, 11vh, 130px); }
+
+/* waveform switch in the header */
+.dj-toggle { margin-left: auto; display: inline-flex; align-items: center; gap: 9px; height: 34px; padding: 0 14px 0 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); font: 600 13px var(--body); color: var(--text); }
+.dj-toggle:hover { border-color: color-mix(in srgb, var(--text) 30%, var(--line)); }
+.dj-toggle i { width: 28px; height: 16px; border-radius: 8px; background: var(--line); position: relative; transition: background .15s; }
+.dj-toggle i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); transition: transform .15s, background .15s; }
+.dj-toggle[aria-checked="true"] i { background: var(--accent); }
+.dj-toggle[aria-checked="true"] i::after { transform: translateX(12px); background: var(--accent-ink); }
+@media (prefers-reduced-motion: reduce) { .dj-toggle i, .dj-toggle i::after { transition: none; } }

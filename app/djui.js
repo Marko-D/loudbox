@@ -51,6 +51,7 @@
         <button class="dj-icon" id="dj-close" aria-label="Close DJ mix" title="Close (Esc)">${SVG.close}</button>
         <h2>DJ mix</h2>
         <span class="dj-status" id="dj-status" hidden><i></i><span></span></span>
+        <button class="dj-toggle" id="dj-wave-toggle" role="switch" aria-checked="true" title="Show or hide the waveforms"><i></i>Waveform</button>
       </div>
       <section class="dj-card dj-auto" id="dj-auto" aria-label="Auto mix"></section>
       <div class="dj-waves">
@@ -113,6 +114,13 @@
 
   function wire() {
     $$('#dj-close').onclick = close;
+    const wt = $$('#dj-wave-toggle');
+    wt.setAttribute('aria-checked', String(waveOn));
+    wt.onclick = () => {
+      waveOn = !waveOn;
+      localStorage.setItem('loudbox-dj-wave', waveOn ? 'on' : 'off');
+      wt.setAttribute('aria-checked', String(waveOn));
+    };
     root.addEventListener('click', (ev) => {
       const b = ev.target.closest('[data-act]');
       if (b) {
@@ -391,10 +399,11 @@
   }
 
   const mmss = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-  // a deck playing a YouTube song has no waveform, so its row is taken away (and the whole strip when neither needs one)
+  // the waveforms show unless the Waveform switch in the header is off (remembered between visits)
+  let waveOn = localStorage.getItem('loudbox-dj-wave') !== 'off';
   let laneKey = '';
   function lanes() {
-    const show = SIDES.filter((s) => decks[s].engine?.kind !== 'yt'), key = show.join('');
+    const show = waveOn ? SIDES : [], key = show.join('');
     if (key === laneKey) return;
     laneKey = key;
     const waves = $$('.dj-waves');
