@@ -360,7 +360,7 @@
 .dj-side-head { flex-wrap: wrap; row-gap: 6px; }
 
 /* ---------- auto mix column (wide windows) ---------- */
-@media (min-width: 1201px) {
+@media (min-width: 1001px) {
   #dj-auto { gap: 0; padding: 0; overflow: auto; }
   #dj-auto > * { padding: 14px 14px; }
   #dj-auto > * + * { border-top: 1px solid var(--line); }
@@ -404,7 +404,7 @@
   #dj-auto .dj-seg { display: flex; height: auto; padding: 2px; }
   #dj-auto .dj-seg button { padding: 5px 0; font-size: 12px; }
 }
-@media (min-width: 1201px) {
+@media (min-width: 1001px) {
   .dj { grid-template-columns: clamp(236px, 17vw, 290px) minmax(0, 1fr) clamp(260px, 20vw, 330px); }
   #dj-auto .dj-tiles-order .dj-tile { grid-template-columns: 1fr; grid-template-rows: auto auto; padding: 7px 8px 6px; }
   #dj-auto .dj-tiles-order .dj-spark { grid-row: 1; width: 26px; height: 14px; }
@@ -495,7 +495,7 @@
 .dj-vispick .dj-vis-ico { fill: currentColor; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .dj-vispick .dj-vis-ico path[fill="none"], .dj-vispick .dj-vis-ico circle[fill="none"] { fill: none; }
 .dj-vispick .dj-vis-ico path:not([fill]) { fill: none; }
-@media (min-width: 1201px) {
+@media (min-width: 1001px) {
   #dj-auto .dj-vispick .dj-tiles-order .dj-vis-auto { grid-column: 1 / -1; grid-template-columns: auto 1fr; grid-template-rows: auto; align-items: center; column-gap: 8px; }
   #dj-auto .dj-vispick .dj-vis-auto .dj-spark { grid-row: 1; }
   #dj-auto .dj-vispick .dj-vis-auto b { grid-column: 2; grid-row: 1; }
@@ -513,7 +513,7 @@
 .dj-vis:fullscreen canvas { cursor: none; }
 .dj-vis:fullscreen:hover canvas { cursor: default; }
 @media (prefers-reduced-motion: reduce) { .dj-vis-tools { transition: none; } }
-@media (min-width: 1201px) {
+@media (min-width: 1001px) {
   /* visuals tiles: icon and name on one line, so the column stays short */
   #dj-auto .dj-vispick .dj-tiles-order .dj-tile { grid-template-columns: auto 1fr; grid-template-rows: auto; align-items: center; column-gap: 7px; padding: 6px 8px; }
   #dj-auto .dj-vispick .dj-tiles-order .dj-spark { grid-row: 1; width: 16px; height: 16px; }
@@ -685,3 +685,69 @@ body.dj-open .tb-brand { display: none; }
 /* the Loudbox DJ logo: the monogram with a fader and a lilac bowl, the name with a lilac "dj" */
 .dj > .dj-head .dj-logo { width: 24px; height: 24px; flex: none; margin-left: 2px; }
 .dj > .dj-head h2 span { color: var(--deck-b); }
+
+/* ================= window sizes =================
+   wide (1380px and up): auto mix | decks | Up next
+   medium (1001-1379px): decks | auto mix above Up next
+   small (up to 1000px): one column that scrolls, the playing songs first */
+#dj .dj-console { container-type: inline-size; }
+/* decks size to the room they have, not only to the window's height */
+#dj .dj-body { --stage: clamp(130px, min(23vh, calc((100cqw - 430px) / 2)), 280px); }
+
+@media (min-width: 1001px) and (max-width: 1379px) {
+  #dj { grid-template-columns: minmax(0, 1fr) clamp(240px, 24vw, 300px); grid-template-rows: auto auto minmax(110px, 1fr) auto auto minmax(0, 0px); }
+  #dj:has(.dj-vis[hidden]) { grid-template-rows: auto auto auto auto auto minmax(0, 1fr); }
+  #dj > .dj-head { grid-column: 1 / -1; grid-row: 1; }
+  #dj > .dj-waves { grid-column: 1; grid-row: 2; }
+  #dj > .dj-vis { grid-column: 1; grid-row: 3; }
+  #dj > .dj-info { grid-column: 1; grid-row: 4; align-self: start; }
+  #dj > .dj-console { grid-column: 1; grid-row: 5 / 7; }
+  #dj:has(.dj-waves[hidden]) > .dj-vis { grid-row: 2 / 4; }
+  #dj:has(.dj-vis[hidden]) > .dj-waves { grid-row: 2 / 4; }
+  #dj:has(.dj-waves[hidden]):has(.dj-vis[hidden]) > .dj-info { grid-row: 2 / 5; }
+  /* the right column: auto mix on top, Up next below, each scrolls on its own */
+  #dj > #dj-auto { grid-column: 2; grid-row: 2 / 5; flex-direction: column; flex-wrap: nowrap; align-items: stretch; align-self: stretch; overflow: auto; min-height: 0; }
+  #dj > .dj-side { grid-column: 2; grid-row: 5 / 7; min-height: 0; max-height: none; }
+}
+
+@media (max-width: 1000px) {
+  #dj { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: max-content; align-content: start; overflow-y: auto; padding: 10px 12px 16px; }
+  #dj > #dj-auto .dj-ghead { display: flex; align-items: center; gap: 10px; }
+  /* what is playing comes first: the two songs, then the decks and their buttons; the rest follows */
+  #dj > :not(.dj-head):not(.dj-picker) { grid-column: 1; grid-row: auto; }
+  #dj > .dj-info { order: 1; }
+  #dj > .dj-console { order: 2; }
+  #dj > .dj-side { order: 3; max-height: 340px; }
+  #dj > .dj-vis { order: 4; height: clamp(120px, 26vh, 220px); }
+  #dj > .dj-waves { order: 5; }
+  #dj > #dj-auto { order: 6; }
+  #dj .dj-body { --stage: clamp(96px, min(30vh, calc((100cqw - 170px) / 2)), 260px); }
+  #dj .dj-deck { gap: 10px; }
+  /* the title bar keeps room for the window buttons */
+  #dj > .dj-head .dj-status { display: none; }
+}
+@media (max-width: 700px) {
+  #dj > .dj-info { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  #dj > .dj-info .dj-track { padding: 12px 14px 10px; }
+  #dj .dj-transport { gap: 10px; }
+  #dj .dj-tr { gap: 6px; }
+  #dj .dj-tr button { min-width: 0; padding-left: 10px; padding-right: 10px; }
+  /* switches keep their name for screen readers, only the label text goes */
+  #dj > .dj-head .dj-toggle { font-size: 0; gap: 0; padding: 0 8px; }
+  #dj > .dj-head h2 { display: none; }
+}
+/* the title bar is 44px tall on narrow windows; the DJ screen starts right under it, and its header matches */
+@media (max-width: 760px) {
+  #dj { top: 44px; }
+  #dj > .dj-head { height: 44px; }
+}
+/* smallest windows: the play, cue and crossfader controls come right under the decks; the EQ mixer goes last */
+@media (max-width: 700px) {
+  #dj .dj-console { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "a b" "tr tr" "mix mix"; column-gap: 10px; row-gap: 12px; padding: 14px 12px 12px; }
+  #dj .dj-body { display: contents; }
+  #dj .dj-deck[data-side="A"] { grid-area: a; }
+  #dj .dj-deck[data-side="B"] { grid-area: b; }
+  #dj .dj-console .dj-transport { grid-area: tr; margin-top: 0; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  #dj .dj-mixer { grid-area: mix; justify-self: center; }
+  #dj .dj-body { --stage: clamp(84px, min(26vh, calc((100cqw - 130px) / 2)), 220px); }
+}
