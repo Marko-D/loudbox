@@ -71,7 +71,7 @@ Press **Loudbox DJ** in the title bar to open two decks, A and B, with a mixer b
 
 The **Waveform** and **Visuals** switches at the top right show or hide the waveforms and the visuals. The waveforms start hidden. Loudbox remembers your choice.
 
-**Visuals** move with the music. Pick a style under **Visuals** on the left (bars, rings, sparks, ribbons, tunnel, stars, hills or blocks), or **Change by itself** to switch every 20 to 30 seconds. The buttons on the visuals shuffle the style or show them full screen (double-click works too; Esc leaves full screen). Their colour follows the crossfader. Songs from this PC are read straight from their deck. For YouTube songs the Windows app listens to the PC's sound output, analysed live and never recorded; the browser version pulses on the song's tempo instead.
+**Visuals** move with the music. Pick a style under **Visuals** on the left (bars, rings, sparks, ribbons, tunnel, stars, hills or blocks), or **Change by itself** to switch every 20 to 30 seconds. The buttons on the visuals shuffle the style or show them full screen (double-click works too; Esc leaves full screen). A third button opens them in their own window, to drag onto another screen or a projector (double-click there for full screen); close that window to bring them back into the mixer. Their colour follows the crossfader. Songs from this PC are read straight from their deck. For YouTube songs the Windows app listens to the PC's sound output, analysed live and never recorded; the browser version pulses on the song's tempo instead.
 
 The **×** in the corner of a deck's video or platter removes its song.
 

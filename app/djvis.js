@@ -12,6 +12,7 @@
   if (choice !== 'auto' && !MODES.includes(choice)) choice = 'auto';
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let visOn = localStorage.getItem('loudbox-dj-vis') ? localStorage.getItem('loudbox-dj-vis') === 'on' : !reduced;
+  let pop = null, inlineCanvas = null, box = null; // pop: the visuals' own window, when they are open in one
   let wired = false, canvas = null, g = null, mode = choice === 'auto' ? MODES[Math.floor(Math.random() * MODES.length)] : choice, nextSwitch = 0;
   let lastNow = 0, tunnelPos = 0;
   const stars = [], peaks = new Float32Array(BANDS);
@@ -276,12 +277,13 @@
 
   function wire() {
     const root = UI.root; if (!root) return false;
-    canvas = root.querySelector('#dj-vis-canvas'); g = canvas.getContext('2d');
-    const box = root.querySelector('.dj-vis'), sw = root.querySelector('#dj-vis-toggle');
+    canvas = inlineCanvas = root.querySelector('#dj-vis-canvas'); g = canvas.getContext('2d');
+    box = root.querySelector('.dj-vis'); const sw = root.querySelector('#dj-vis-toggle');
     const cs = getComputedStyle(root);
     colA = cs.getPropertyValue('--accent').trim() || colA; colB = cs.getPropertyValue('--deck-b').trim() || colB;
     const apply = () => {
-      sw.setAttribute('aria-checked', String(visOn)); box.hidden = !visOn;
+      if (!visOn) closePop();
+      sw.setAttribute('aria-checked', String(visOn)); box.hidden = !visOn || !!pop;
       if (!visOn) { stopLoop(); if (document.fullscreenElement === box) document.exitFullscreen().catch(() => {}); }
       if (picker) picker.classList.toggle('is-off', !visOn);
     };
@@ -291,6 +293,7 @@
     const fs = root.querySelector('#dj-vis-full');
     const full = () => (document.fullscreenElement ? document.exitFullscreen() : box.requestFullscreen()).catch(() => {});
     fs.onclick = full; canvas.ondblclick = full;
+    root.querySelector('#dj-vis-pop').onclick = openPop;
     document.addEventListener('fullscreenchange', () => {
       const on = document.fullscreenElement === box;
       fs.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen'); fs.title = on ? 'Leave full screen (Esc)' : 'Full screen';
@@ -299,12 +302,44 @@
     apply();
     return true;
   }
+  /* ---------------- the visuals in their own window ---------------- */
+  function openPop() {
+    if (pop && !pop.closed) { pop.focus(); return; }
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    const w = window.open('', 'loudbox-visuals', 'width=960,height=540');
+    if (!w) return;
+    pop = w;
+    const doc = w.document;
+    doc.title = 'Loudbox DJ visuals';
+    doc.body.style.cssText = 'margin:0;background:#0b0a13;overflow:hidden';
+    doc.body.replaceChildren();
+    const c = doc.createElement('canvas');
+    c.style.cssText = 'display:block;width:100vw;height:100vh;cursor:pointer';
+    c.title = 'Double-click for full screen';
+    c.ondblclick = () => (doc.fullscreenElement ? doc.exitFullscreen() : doc.documentElement.requestFullscreen()).catch(() => {});
+    doc.body.appendChild(c);
+    canvas = c; g = c.getContext('2d'); g.fillStyle = '#0b0a13'; g.fillRect(0, 0, c.width, c.height);
+    stars.length = 0; particles.length = 0;
+    if (applyOn) applyOn(); // the strip in the mixer steps aside while the window is open
+  }
+  // back into the mixer, when that window is closed (or the visuals are switched off)
+  function closePop() {
+    if (!pop) return;
+    const w = pop; pop = null;
+    if (!w.closed) w.close();
+    canvas = inlineCanvas; g = canvas.getContext('2d');
+    stars.length = 0; particles.length = 0;
+    if (applyOn) applyOn();
+  }
+  addEventListener('pagehide', () => { if (pop && !pop.closed) pop.close(); });
+
   function tick(now) {
     requestAnimationFrame(tick);
     if (!wired) { if (!UI.root) return; wired = wire(); }
     if (UI.isOpen && !picker) buildPicker();
-    if (!UI.isOpen || !visOn) { if (loop) stopLoop(); return; }
-    const d = window.devicePixelRatio || 1, w = Math.round(canvas.clientWidth * d), h = Math.round(canvas.clientHeight * d);
+    if (pop && pop.closed) closePop();
+    if (!UI.isOpen || !visOn) { if (pop) closePop(); if (loop) stopLoop(); return; }
+    const d = (pop ? pop.devicePixelRatio : window.devicePixelRatio) || 1, w = Math.round(canvas.clientWidth * d), h = Math.round(canvas.clientHeight * d);
     if (!w || !h) return;
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     if (!nextSwitch) nextSwitch = now + 20000;
@@ -314,5 +349,5 @@
   }
   requestAnimationFrame(tick);
 
-  window.LoudboxDJVis = { shuffle, pick, MODES, get choice() { return choice; }, get mode() { return mode; }, get on() { return visOn; }, get listening() { return !!loop; }, bands };
+  window.LoudboxDJVis = { shuffle, pick, MODES, get choice() { return choice; }, get mode() { return mode; }, get on() { return visOn; }, get listening() { return !!loop; }, get detached() { return !!pop; }, openPop, closePop, bands };
 })();

@@ -94,7 +94,14 @@ async function createWindow() {
   if (saved.pinned) win.setAlwaysOnTop(true, 'floating');
 
   // "Open on YouTube" and search links go to the default browser.
-  win.webContents.setWindowOpenHandler(({ url }) => {
+  win.webContents.setWindowOpenHandler(({ url, frameName }) => {
+    // the DJ visuals in their own window, to drag onto another screen
+    if (frameName === 'loudbox-visuals' && (!url || url === 'about:blank')) {
+      return { action: 'allow', overrideBrowserWindowOptions: {
+        width: 960, height: 540, minWidth: 320, minHeight: 180, frame: true, autoHideMenuBar: true,
+        title: 'Loudbox DJ visuals', backgroundColor: '#0b0a13', icon: path.join(__dirname, 'app', 'icon-512.png'),
+      } };
+    }
     if (/^https?:/.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
@@ -104,6 +111,8 @@ async function createWindow() {
 
   ['maximize', 'unmaximize', 'focus', 'blur', 'always-on-top-changed', 'enter-full-screen', 'leave-full-screen'].forEach((ev) => win.on(ev, sendState));
   ['resize', 'move', 'maximize', 'unmaximize', 'always-on-top-changed'].forEach((ev) => win.on(ev, saveWinState));
+
+  win.on('close', () => { BrowserWindow.getAllWindows().forEach((w) => { if (w !== win && !w.isDestroyed()) w.close(); }); });
 
   win.loadURL(`http://localhost:${port}/`);
 }
