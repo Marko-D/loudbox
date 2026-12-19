@@ -89,6 +89,18 @@ async function createWindow() {
       preload: path.join(__dirname, 'electron-preload.js'),
     },
   });
+  // What Windows pins to the taskbar for this window: Loudbox's name, icon and a command that starts Loudbox.
+  // (Run from source, the program is Electron itself, and a pin would otherwise get Electron's logo and open bare Electron.)
+  if (process.platform === 'win32') {
+    const dev = !!process.defaultApp;
+    win.setAppDetails({
+      appId: 'app.loudbox.player',
+      appIconPath: dev ? path.join(__dirname, 'build', 'icon.ico') : process.execPath,
+      appIconIndex: 0,
+      relaunchCommand: dev ? `"${process.execPath}" "${app.getAppPath()}"` : `"${process.execPath}"`,
+      relaunchDisplayName: 'Loudbox',
+    });
+  }
   Menu.setApplicationMenu(null);
   if (saved.maximized) win.maximize();
   if (saved.pinned) win.setAlwaysOnTop(true, 'floating');
