@@ -120,7 +120,16 @@
     if (name === 'load') return openPicker(side);
     if (!e) return toast(`Load a song on deck ${side} first`);
     if (name === 'eject') { window.LoudboxDJAuto?.ejected(side); DJ.eject(side); setPitchUi(side, 0); return; }
-    if (name === 'play') { e.playing ? e.pause() : e.play(); }
+    if (name === 'play') {
+      if (e.playing) e.pause();
+      else {
+        // the crossfader shouldn't silently swallow the song you just started
+        const x = d.auto == null ? DM.playXfade(mixer.x, side, !!decks[other(side)].engine?.playing) : null;
+        if (typeof x === 'number') { mixer.x = x; DJ.applyGains(); toast(`Crossfader moved to deck ${side}`); }
+        else if (x === 'muted') toast(`Deck ${side} is muted by the crossfader. Slide it toward ${side} to hear it.`);
+        e.play();
+      }
+    }
     if (name === 'cue') { if (e.playing) { e.pause(); e.seek(e.cuePoint); } else { e.cuePoint = e.time; toast(`Cue point set on deck ${side}`); } }
     if (name === 'sync') { const msg = DJ.sync(side); if (msg) toast(msg); else { setPitchUi(side, d.pitch); toast(`Deck ${side} synced to deck ${other(side)}`); } }
   }

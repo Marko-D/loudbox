@@ -9,6 +9,15 @@
     return { a: p >= 1 ? 0 : Math.cos((p * Math.PI) / 2), b: p <= 0 ? 0 : Math.sin((p * Math.PI) / 2) };
   }
 
+  // Play pressed on a deck: if the crossfader has it (nearly) muted and the other deck is quiet, the crossfader
+  // swings fully to it (returns the new position). While the other deck plays it stays put (returns 'muted'
+  // so the screen can say why); null when the deck can already be heard.
+  function playXfade(x, side, otherPlaying) {
+    const g = xfadeGains(x), share = side === 'A' ? g.a : g.b;
+    if (share > 0.05) return null;
+    return otherPlaying ? 'muted' : side === 'A' ? -1 : 1;
+  }
+
   // EQ knob -1..1 → decibels: up to +12 dB boost, down to -26 dB (almost a kill)
   const eqDb = (v) => { v = clamp(Number(v) || 0, -1, 1); return v >= 0 ? v * 12 : v * 26; };
 
@@ -96,7 +105,7 @@
     return from === 'A' ? -1 + 2 * p : 1 - 2 * p;
   }
 
-  const api = { autoX, refineBpm, xfadeGains, eqDb, pitchRate, PITCH_RANGE, beatPhase, syncPlan, peaks, envelope, onsets };
+  const api = { playXfade, autoX, refineBpm, xfadeGains, eqDb, pitchRate, PITCH_RANGE, beatPhase, syncPlan, peaks, envelope, onsets };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.LoudboxDJMath = api;
 })(this);

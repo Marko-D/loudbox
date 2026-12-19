@@ -61,3 +61,14 @@ test('syncPlan lines up the beat for a deck still at 0:00 (never clamps off the 
   assert.ok(p.seekTo >= 0);
   near(frac((p.seekTo - s.phase) * s.bpm / 60), frac((m.time - m.phase) * m.bpm / 60), 1e-6);
 });
+
+test('playXfade: playing a deck the crossfader has muted swings it over when the other deck is quiet', () => {
+  assert.equal(D.playXfade(1, 'A', false), -1);   // all the way on B, B silent → move to A
+  assert.equal(D.playXfade(-1, 'B', false), 1);
+  assert.equal(D.playXfade(0.99, 'A', false), -1); // as good as muted counts too
+});
+test('playXfade: leaves the crossfader alone when the deck can be heard, or while the other deck plays', () => {
+  assert.equal(D.playXfade(0, 'A', false), null);   // centred: both decks heard
+  assert.equal(D.playXfade(-1, 'A', false), null);  // already on A
+  assert.equal(D.playXfade(1, 'A', true), 'muted'); // B is playing: a mix in progress, only say why it's silent
+});
