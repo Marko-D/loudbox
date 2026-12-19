@@ -84,6 +84,11 @@
         <section class="dj-card dj-queue" aria-labelledby="dj-side-title">
         <div class="dj-side-head"><h3 id="dj-side-title">Up next</h3><span class="dj-side-n" id="dj-side-n"></span>
           <button class="dj-mini ghost" id="dj-side-clear">Clear</button></div>
+        <div class="dj-qs" id="dj-qs">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3a7.5 7.5 0 0 1 5.9 12.1l4.8 4.8-1.4 1.4-4.8-4.8A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z"/></svg>
+          <input id="dj-qs-input" type="search" placeholder="Start a mix from a song" aria-label="Search for a song to start a mix from" aria-controls="dj-qs-list" autocomplete="off" spellcheck="false">
+          <div class="dj-qs-list" id="dj-qs-list" role="listbox" aria-label="Songs" hidden></div>
+        </div>
         <div class="dj-side-tools" id="dj-side-tools"><button class="dj-mini" data-act="add-next">Add songs…</button></div>
         <ol class="dj-next" id="dj-next" aria-label="Up next. Drag a song onto deck A or B."></ol>
         </section>
@@ -331,7 +336,53 @@
     listChanged();
     loadEntry(side, entry);
   }
+  // search above Up next: pick a song and auto mix starts from it, with songs like it after
+  function wireQuickSearch() {
+    const box = $$('#dj-qs'), input = $$('#dj-qs-input'), list = $$('#dj-qs-list');
+    let timer = 0, seq = 0, results = [];
+    const hide = () => { list.hidden = true; };
+    const show = (html) => { list.innerHTML = html; list.hidden = false; };
+    const pick = (id) => {
+      if (!id) return;
+      input.value = ''; hide(); results = [];
+      toast('Starting a mix from ' + (cache[id]?.title || state.songs[id]?.title || 'this song'));
+      window.LoudboxDJAuto?.startFrom(id);
+    };
+    async function search(q) {
+      const my = ++seq;
+      show('<p class="dj-empty">Searching…</p>');
+      try {
+        const r = await (await fetch('/api/search?q=' + encodeURIComponent(q))).json();
+        if (my !== seq) return;
+        if (!Array.isArray(r) || !r.length) { show('<p class="dj-empty">No songs found. Try other words.</p>'); return; }
+        r.forEach((x) => { if (!state.songs[x.id]) cache[x.id] = x; });
+        results = r.slice(0, 6);
+        show(results.map((x) => '<button class="dj-qs-item" role="option" data-id="' + x.id + '"><b>' + esc(x.title) + '</b><small>' + esc((x.author || 'YouTube') + (x.duration ? ', ' + x.duration : '')) + '</small></button>').join(''));
+      } catch { if (my === seq) show('<p class="dj-empty">Search didn’t work. Check your internet connection.</p>'); }
+    }
+    input.addEventListener('input', () => {
+      clearTimeout(timer);
+      const q = input.value.trim();
+      if (q.length < 2) { seq++; hide(); return; }
+      timer = setTimeout(() => search(q), 350);
+    });
+    input.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') { ev.stopPropagation(); if (!list.hidden) hide(); else input.blur(); }
+      else if (ev.key === 'Enter') { ev.preventDefault(); if (results[0]) pick(results[0].id); else if (input.value.trim().length > 1) { clearTimeout(timer); search(input.value.trim()); } }
+      else if (ev.key === 'ArrowDown' && !list.hidden) { ev.preventDefault(); list.querySelector('.dj-qs-item')?.focus(); }
+    });
+    list.addEventListener('keydown', (ev) => {
+      const items = [...list.querySelectorAll('.dj-qs-item')], i = items.indexOf(document.activeElement);
+      if (ev.key === 'ArrowDown') { ev.preventDefault(); items[Math.min(i + 1, items.length - 1)]?.focus(); }
+      else if (ev.key === 'ArrowUp') { ev.preventDefault(); (i > 0 ? items[i - 1] : input).focus(); }
+      else if (ev.key === 'Escape') { ev.stopPropagation(); hide(); input.focus(); }
+    });
+    list.addEventListener('click', (ev) => pick(ev.target.closest('.dj-qs-item')?.dataset.id));
+    input.addEventListener('focus', () => { if (results.length && input.value.trim()) list.hidden = false; });
+    document.addEventListener('pointerdown', (ev) => { if (!box.contains(ev.target)) hide(); });
+  }
   function wireList() {
+    wireQuickSearch();
     const ol = $$('#dj-next');
     $$('#dj-side-clear').onclick = () => { upNext.length = 0; listChanged(); };
     ol.addEventListener('click', (ev) => {

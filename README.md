@@ -75,7 +75,7 @@ The **Waveform** and **Visuals** switches at the top right show or hide the wave
 
 The **×** in the corner of a deck's video or platter removes its song.
 
-**Up next** (on the right) is the playlist: add songs with **Add songs…** or **Fill with similar songs** at the top of the list, or **Add to auto mix** in the picker.
+**Up next** (on the right) is the playlist: add songs with **Add songs…** or **Fill with similar songs** at the top of the list, or **Add to auto mix** in the picker. The fastest way to start: type a song in **Start a mix from a song** above the list and pick it. It plays right away, Up next fills with songs like it, and auto mix takes over.
 - Drag a song onto deck A or B to load it there, or use its **A** / **B** buttons.
 - Drag songs up and down to change the order.
 

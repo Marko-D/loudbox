@@ -115,10 +115,10 @@
   }
 
   // add YouTube songs like the one playing (a PC song is matched to YouTube by its name first)
-  async function fill(side) {
+  async function fill(side, seedId, at) {
     if (typeof side !== 'string') side = null;
     const d = decks[side || auto.live || (decks.A.engine?.playing ? 'A' : decks.B.engine?.playing ? 'B' : decks.A.engine ? 'A' : 'B')];
-    let seed = d.engine?.kind === 'yt' ? d.key : null;
+    let seed = seedId || (d.engine?.kind === 'yt' ? d.key : null);
     if (!seed) seed = [...upNext].reverse().find((e) => e.kind === 'yt')?.id || null;
     auto.busy = true; render();
     try {
@@ -132,7 +132,8 @@
       if (!list.length) { toast('No more similar songs found'); return 0; }
       await Promise.race([Promise.all(list.map((id) => tempoOf(id))), new Promise((r) => setTimeout(r, 8000))]);
       const tagged = list.map((id) => ({ id, bpm: knownBpm(id) != null ? MX.normalizeBpm(knownBpm(id)) : null }));
-      MX.orderByShape(liveBpm(), tagged, auto.shape).forEach((id) => upNext.push({ kind: 'yt', id }));
+      const found = MX.orderByShape(liveBpm(), tagged, auto.shape).map((id) => ({ kind: 'yt', id }));
+      if (at != null) upNext.splice(at, 0, ...found); else upNext.push(...found);
       toast(`Added ${list.length} similar songs`);
       return list.length;
     } catch { toast('Couldn’t find similar songs. Check your internet connection.'); return 0; }
@@ -140,7 +141,7 @@
   }
 
   /* ---------------- the engine ---------------- */
-  async function start() {
+  async function start(fresh) {
     const playing = decks.A.engine?.playing ? 'A' : decks.B.engine?.playing ? 'B' : null;
     const loaded = playing || (decks.A.engine ? 'A' : decks.B.engine ? 'B' : null);
     if (!upNext.length) { // fill Up next with songs like the one on the decks
@@ -153,7 +154,7 @@
     auto.on = true; auto.next = null; auto.t = null;
     auto.live = decks.A.engine?.playing ? 'A' : decks.B.engine?.playing ? 'B' : null;
     render();
-    if (!auto.live && loaded && decks[loaded].engine) { // a song is loaded but paused: it plays first
+    if (!fresh && !auto.live && loaded && decks[loaded].engine) { // a song is loaded but paused: it plays first
       decks[loaded].engine.play(); auto.live = loaded; settle(loaded);
     } else if (!auto.live) { // nothing playing: start the first song on deck A
       const side = 'A';
@@ -162,6 +163,13 @@
       decks[side].engine.play(); auto.live = side; settle(side);
     }
     clearInterval(timer); timer = setInterval(tick, 100);
+  }
+  // a song picked in the search above Up next: it goes first, songs like it follow, and auto mix runs
+  async function startFrom(id) {
+    upNext.unshift({ kind: 'yt', id }); render(); UI.renderList();
+    await fill(null, id, 1);
+    UI.renderList();
+    if (!auto.on) await start(true);
   }
   function stop(quiet) {
     clearInterval(timer); timer = 0;
@@ -242,5 +250,5 @@
     for (const d of Object.values(decks)) d.auto = null;
     DJ.applyGains();
   }
-  window.LoudboxDJAuto = { render, stop: () => stop(true), start, ejected, state: auto };
+  window.LoudboxDJAuto = { render, stop: () => stop(true), start, startFrom, ejected, state: auto };
 })();
