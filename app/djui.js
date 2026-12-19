@@ -263,8 +263,8 @@
       const desktop = !!window.loudboxDJ;
       const items = desktop ? await window.loudboxDJ.list() : sessionFiles;
       body.innerHTML = `<div class="dj-pc-add">${desktop
-        ? '<button class="dj-mini" id="dj-add-files">Add songs from this PC…</button><small>MP3, WAV, FLAC, M4A, AAC, OGG or Opus</small>' + (items.length ? '<button class="dj-mini ghost dj-pc-clear" id="dj-pc-clear" title="Empty this list (the files stay on your PC)">Clear all</button>' : '')
-        : '<label class="dj-mini">Choose songs from this PC…<input type="file" id="dj-file" accept="audio/*,.flac,.opus" multiple hidden></label><small>In the browser version, chosen songs are kept until you close the page.</small>' + (items.length ? '<button class="dj-mini ghost dj-pc-clear" id="dj-pc-clear" title="Empty this list">Clear all</button>' : '')}</div>
+        ? '<button class="dj-mini" id="dj-add-files">Add songs from this PC…</button><small>MP3, WAV, FLAC, M4A, AAC, OGG or Opus</small>' + (items.length ? '<button class="dj-mini dj-pc-all" id="dj-pc-all" title="Add every song in this list to Up next">Add all to auto mix</button><button class="dj-mini ghost dj-pc-clear" id="dj-pc-clear" title="Empty this list (the files stay on your PC)">Clear all</button>' : '')
+        : '<label class="dj-mini">Choose songs from this PC…<input type="file" id="dj-file" accept="audio/*,.flac,.opus" multiple hidden></label><small>In the browser version, chosen songs are kept until you close the page.</small>' + (items.length ? '<button class="dj-mini dj-pc-all" id="dj-pc-all" title="Add every song in this list to Up next">Add all to auto mix</button><button class="dj-mini ghost dj-pc-clear" id="dj-pc-clear" title="Empty this list">Clear all</button>' : '')}</div>
         <div class="dj-list">${items.length ? items.map((x, i) => desktop
           ? row(`data-kind="pc" data-path="${esc(x.path)}"`, x.name, [bpmText('local:' + x.path), x.path].filter(Boolean).join(', '),
             `<button class="dj-mini ghost" data-remove="${esc(x.path)}" title="Remove from this list (the file stays on your PC)">Remove</button>`)
@@ -272,6 +272,20 @@
           : '<p class="dj-empty">No songs from this PC yet. Add some to load them on a deck.</p>'}</div>`;
       const add = $$('#dj-add-files', body);
       if (add) add.onclick = async () => { const got = await window.loudboxDJ.pick(); if (got.length) toast(`Added ${got.length} song${got.length > 1 ? 's' : ''}`); renderPicker(); };
+      const all = $$('#dj-pc-all', body);
+      if (all) all.onclick = () => {
+        // every song in the list goes to Up next, in list order; songs already there aren't added twice
+        const have = new Set(upNext.map((e) => e.kind === 'pc' ? 'pc:' + e.item.path.toLowerCase() : e.kind === 'file' ? e.file : e.kind + ':' + e.id));
+        let n = 0;
+        items.forEach((x) => {
+          const e = desktop ? { kind: 'pc', item: { path: x.path, name: x.name } } : { kind: 'file', file: x };
+          const k = desktop ? 'pc:' + x.path.toLowerCase() : x;
+          if (have.has(k)) return;
+          have.add(k); upNext.push(e); n++;
+        });
+        toast(n ? `Added ${n} song${n > 1 ? 's' : ''} to auto mix` : 'All these songs are already in Up next');
+        window.LoudboxDJAuto?.render(); renderList();
+      };
       const clr = $$('#dj-pc-clear', body);
       if (clr) clr.onclick = async () => {
         const n = items.length;
