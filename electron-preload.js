@@ -25,5 +25,6 @@ contextBridge.exposeInMainWorld('loudboxDJ', {
   pick: () => ipcRenderer.invoke('dj:pick'),
   list: () => ipcRenderer.invoke('dj:list'),
   remove: (p) => ipcRenderer.invoke('dj:remove', p),
+  clear: () => ipcRenderer.invoke('dj:clear'),
   read: (p) => ipcRenderer.invoke('dj:read', p),
 });

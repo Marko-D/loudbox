@@ -791,3 +791,4 @@ body.dj-open .tb-brand { display: none; }
 .dj-picker { grid-template-rows: minmax(0, 1fr); }
 .dj-pk { align-self: center; min-height: 0; }
 .dj-pk-body { flex: 1 1 auto; min-height: 0; }
+.dj-pc-add .dj-pc-clear { margin-left: auto; }

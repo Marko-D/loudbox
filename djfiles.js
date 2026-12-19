@@ -31,6 +31,7 @@ function createLocalLibrary(storeFile) {
       return added;
     },
     remove(p) { const before = items.length; items = items.filter((x) => key(x.path) !== key(p)); if (items.length !== before) persist(); },
+    clear() { if (items.length) { items = []; persist(); } },
     async read(p) {
       const item = typeof p === 'string' && find(p);
       if (!item || !isAudio(item.path)) throw new Error('not allowed');

@@ -47,3 +47,15 @@ test('remove forgets a file', () => {
 test('the size limit is 100 MB, so a decoded file fits in memory', () => {
   assert.equal(require('../djfiles.js').MAX_BYTES, 100 * 1024 * 1024);
 });
+
+test('clear forgets every file, also after a restart, and none can be read any more', async () => {
+  const t = tmp();
+  const second = path.join(t.dir, 'two.mp3'); fs.writeFileSync(second, 'def');
+  const lib = createLocalLibrary(t.store);
+  lib.add([t.song, second]);
+  lib.clear();
+  assert.equal(lib.list().length, 0);
+  assert.equal(createLocalLibrary(t.store).list().length, 0);
+  await assert.rejects(lib.read(t.song), /not allowed/);
+  assert.ok(fs.existsSync(t.song)); // the files themselves stay on the PC
+});

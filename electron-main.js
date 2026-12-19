@@ -163,6 +163,7 @@ ipcMain.handle('dj:pick', async () => {
 });
 ipcMain.handle('dj:list', () => lib().list());
 ipcMain.handle('dj:remove', (_e, p) => { lib().remove(p); });
+ipcMain.handle('dj:clear', () => { lib().clear(); });
 ipcMain.handle('dj:read', async (_e, p) => {
   try { const b = await lib().read(p); return { ok: true, data: b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; }
   catch (e) { return { ok: false, error: e.message }; }
