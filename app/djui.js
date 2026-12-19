@@ -558,7 +558,7 @@
     closeMenu?.();
     root.hidden = false; isOpen = true;
     document.body.classList.add('dj-open');
-    $('#tb-dj')?.setAttribute('aria-pressed', 'true');
+    document.querySelectorAll('.nav-dj').forEach((b) => b.setAttribute('aria-pressed', 'true'));
     DJ.audio();
     sizeCanvases();
     cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
@@ -572,13 +572,13 @@
     closePicker();
     root.hidden = true; isOpen = false;
     document.body.classList.remove('dj-open');
-    $('#tb-dj')?.setAttribute('aria-pressed', 'false');
+    document.querySelectorAll('.nav-dj').forEach((b) => b.setAttribute('aria-pressed', 'false'));
     cancelAnimationFrame(raf);
-    $('#tb-dj')?.focus();
+    [...document.querySelectorAll('.nav-dj')].find((b) => b.offsetParent)?.focus(); // the one showing: side menu, or the bottom menu on narrow windows
   }
   const toggle = () => (isOpen ? close() : open());
 
   const refreshPitch = (side) => { root.querySelector(`[data-ctl="pitch"][data-side="${side}"]`).value = decks[side].pitch; };
   window.LoudboxDJUI = { open, close, toggle, loadEntry, upNext, refreshPitch, renderList, get isOpen() { return isOpen; }, get root() { return root; } };
-  $('#tb-dj')?.addEventListener('click', toggle);
+  document.querySelectorAll('.nav-dj').forEach((b) => b.addEventListener('click', toggle));
 })();

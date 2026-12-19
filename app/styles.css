@@ -501,3 +501,10 @@ body.blurred .tb-brand { opacity: .6; }
 .mix-shape { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; border-radius: 10px; background: var(--raise); text-align: left; }
 .mix-shape:hover, .mix-shape:focus-visible { background: rgba(255,255,255,.12); }
 .mix-shape small { color: var(--muted); font-size: 12px; }
+
+/* title bar: logo on the left, search in the middle of the window, window buttons on the right */
+.titlebar { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, 460px) minmax(max-content, 1fr); }
+.titlebar > .tb-brand { grid-column: 1; justify-self: start; width: auto; }
+.titlebar > .tb-search { grid-column: 2; width: 100%; translate: calc(max(14px, env(safe-area-inset-left, 0px)) / -2) 0; } /* the bar is padded on the left only */
+.titlebar > .win-controls { grid-column: 3; justify-self: end; }
+.titlebar > .tb-drag { display: none; } /* the whole bar is the drag area */

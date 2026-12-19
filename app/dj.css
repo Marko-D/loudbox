@@ -562,7 +562,7 @@
 #dj-auto #dj-auto-line, #dj-auto #dj-auto-meter { display: none; }
 
 /* while Loudbox DJ is open, its own header takes the logo's place in the title bar */
-body.dj-open #tb-search, body.dj-open #tb-dj { display: none; }
+body.dj-open #tb-search { display: none; }
 
 /* Visuals and Waveform switches sit on the left, after the title and the auto mix note */
 .dj-head .dj-toggle { margin-left: 0; }
@@ -765,3 +765,15 @@ body.dj-open .tb-brand { display: none; }
 .dj-qs-item:hover, .dj-qs-item:focus-visible { background: var(--raise); outline: none; }
 .dj-qs-item b { font: 600 13px var(--body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dj-qs-item small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Loudbox DJ in the menu on the left, under Queue: its own logo, and the name with a lilac "dj" */
+.nav-dj { margin-top: 6px; position: relative; }
+.nav-dj::before { content: ""; position: absolute; left: 12px; right: 12px; top: -4px; border-top: 1px solid var(--line); }
+.nav-dj img { width: 22px; height: 22px; flex: none; border-radius: 5px; }
+.nav-dj span { font-family: var(--display); font-weight: 800; letter-spacing: -0.01em; color: var(--text); }
+.nav-dj b { color: #b69cff; font-weight: inherit; }
+.nav-dj:hover { background: color-mix(in srgb, #b69cff 12%, var(--raise)); }
+.mobile-nav .nav-dj { margin-top: 0; }
+.mobile-nav .nav-dj::before { display: none; }
+.mobile-nav .nav-dj img { width: 26px; height: 26px; }
+.mobile-nav .nav-dj span { font-family: inherit; font-weight: 600; color: inherit; }

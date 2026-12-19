@@ -53,7 +53,7 @@ Mixing blends songs; it doesn't beat-match. YouTube's player can't change a song
 
 ## Loudbox DJ
 
-Press **Loudbox DJ** in the title bar to open two decks, A and B, with a mixer between them. Press **Esc** or **×** to go back to the normal player.
+Press **Loudbox DJ** in the menu on the left (under Queue; on narrow windows **DJ** in the bottom menu) to open two decks, A and B, with a mixer between them. Press **Esc** or **×** to go back to the normal player.
 
 **Loading songs**: each deck's **Load a song** button opens a picker:
 - **Search**: songs on YouTube
