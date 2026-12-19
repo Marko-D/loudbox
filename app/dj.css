@@ -607,3 +607,51 @@ body.dj-open #tb-search, body.dj-open #tb-dj { display: none; }
 .dj-info .dj-meta > .dj-name, .dj-info .dj-meta > .dj-sub, .dj-info .dj-clock > * { grid-area: auto; }
 .dj-info .dj-meta > .dj-name { grid-row: 1; }
 .dj-info .dj-meta > .dj-sub { grid-row: 2; }
+
+/* ---------- deck cards: Readout. Letter, song and artist, tempo and time readouts, a position line with a dial ---------- */
+.dj-info .dj-track {
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  grid-template-areas: "letter meta read" "seek seek seek";
+  column-gap: 16px; row-gap: 12px; padding: 16px 18px 12px; overflow: visible;
+  transition: border-color .2s, box-shadow .2s;
+}
+.dj-info .dj-track::before { display: none; }
+/* the playing deck glows in its colour */
+.dj-info .dj-track.is-playing {
+  border-color: color-mix(in srgb, var(--deck) 40%, var(--line));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--deck) 25%, transparent), 0 14px 36px -18px color-mix(in srgb, var(--deck) 65%, transparent);
+}
+.dj-info .dj-letter { width: 42px; height: 42px; box-sizing: border-box; font-size: 19px; }
+.dj-info .is-empty .dj-letter { background: transparent; border: 1px dashed color-mix(in srgb, var(--muted) 45%, transparent); color: var(--muted); }
+.dj-info .is-empty { border-style: dashed; background: transparent; }
+.dj-info .dj-meta { gap: 3px; align-self: center; }
+.dj-info .dj-name { font: 600 16px var(--body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dj-info .is-empty .dj-name { color: #c9c1de; }
+.dj-info .dj-artist { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dj-info .dj-read { grid-area: read; display: flex; align-self: center; }
+.dj-info .is-empty .dj-read { display: none; }
+.dj-info .dj-ro { display: flex; flex-direction: column; align-items: flex-end; padding: 0 16px; }
+.dj-info .dj-ro + .dj-ro { border-left: 1px solid var(--line); padding-right: 0; min-width: 64px; }
+.dj-info .dj-ro b { font: 700 24px/1 var(--display); font-variant-numeric: tabular-nums; color: var(--text); }
+.dj-info .dj-ro-bpm b { color: var(--deck); }
+.dj-info .dj-ro-bpm b.is-unknown { color: var(--muted); }
+.dj-info .dj-ro small { font-size: 11px; color: var(--muted); margin-top: 6px; white-space: nowrap; }
+
+/* position line: thicker than a hairline, a dial at the play position, both grow under the pointer */
+.dj-seek { grid-area: seek; position: relative; height: 22px; cursor: pointer; touch-action: none; --p: 0; --t: 5px; --k: 14px; outline: none; }
+.dj-seek::before, .dj-seek i { content: ""; position: absolute; left: 0; top: 50%; height: var(--t); transform: translateY(-50%); border-radius: 999px; transition: height .15s; }
+.dj-seek::before { right: 0; background: rgba(255,255,255,.08); }
+.dj-seek i { width: calc(var(--p) * 100%); background: var(--deck); }
+.dj-seek b {
+  position: absolute; top: 50%; left: calc(var(--p) * 100%); width: var(--k); height: var(--k); transform: translate(-50%, -50%);
+  border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--deck) 40%, transparent), 0 2px 8px rgba(0,0,0,.5);
+  transition: width .15s, height .15s;
+}
+.dj-seek:hover, .dj-seek.is-drag, .dj-seek:focus-visible { --t: 9px; --k: 20px; }
+.dj-seek:focus-visible b { box-shadow: 0 0 0 3px var(--text), 0 2px 8px rgba(0,0,0,.5); }
+.dj-seek.is-drag { cursor: grabbing; }
+.is-empty .dj-seek { cursor: default; --t: 5px; }
+.is-empty .dj-seek::before { background: repeating-linear-gradient(90deg, rgba(255,255,255,.08) 0 8px, transparent 8px 14px); }
+.is-empty .dj-seek i, .is-empty .dj-seek b { display: none; }
+@media (prefers-reduced-motion: reduce) { .dj-seek::before, .dj-seek i, .dj-seek b, .dj-info .dj-track { transition: none; } }

@@ -66,10 +66,12 @@
       </div>
       <div class="dj-info">${SIDES.map((s) => `<div class="dj-track" data-side="${s}" data-drop="${s}">
           <span class="dj-letter" aria-hidden="true">${s}</span>
-          <div class="dj-meta"><span class="dj-name" data-f="name">Empty deck</span>
-            <span class="dj-sub"><span class="dj-from" data-f="deckfrom">Drag a song here, or press Load a song</span><span class="dj-bpm" data-f="bpm"></span></span></div>
-          <div class="dj-clock"><span class="dj-left" data-f="left"></span><span class="dj-elapsed" data-f="elapsed"></span></div>
-          <canvas class="dj-over" data-side="${s}" title="Click to jump"></canvas></div>`).join('')}</div>
+          <div class="dj-meta"><span class="dj-name" data-f="name">Empty deck</span><span class="dj-artist" data-f="artist">Drag a song here, or press Load a song</span></div>
+          <div class="dj-read">
+            <div class="dj-ro dj-ro-bpm"><b data-f="bpm"></b><small data-f="bpmlabel">BPM</small></div>
+            <div class="dj-ro"><b data-f="left"></b><small data-f="total"></small></div>
+          </div>
+          <div class="dj-seek" data-side="${s}" role="slider" tabindex="-1" aria-label="Deck ${s} position" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" title="Drag to move through the song"><i></i><b></b></div></div>`).join('')}</div>
       <div class="dj-console">
       <div class="dj-body">${deckHtml('A')}<div class="dj-mixer">${channel('A')}${channel('B')}</div>${deckHtml('B')}</div>
       <div class="dj-transport">${transport('A')}
@@ -176,11 +178,29 @@
         const up = () => { p.removeEventListener('pointermove', move); p.removeEventListener('pointerup', up); };
         p.addEventListener('pointermove', move); p.addEventListener('pointerup', up);
       });
-      // overview: click to jump
-      root.querySelector(`.dj-over[data-side="${s}"]`).addEventListener('click', (ev) => {
+      // position line: drag the dial, or click the line, to move through the song; arrow keys step 5 seconds
+      const sk = root.querySelector(`.dj-seek[data-side="${s}"]`);
+      let lastSeek = 0;
+      const at = (ev) => { const r = sk.getBoundingClientRect(); return Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)); };
+      const go = (p, now) => {
         const e = decks[s].engine; if (!e?.duration) return;
-        const r = ev.currentTarget.getBoundingClientRect();
-        e.seek(((ev.clientX - r.left) / r.width) * e.duration);
+        sk.style.setProperty('--p', p);
+        // a YouTube player falls behind if asked to jump on every mouse move, so moves are spaced out; the release always lands
+        if (now || e.kind === 'local' || performance.now() - lastSeek > 150) { e.seek(p * e.duration); lastSeek = performance.now(); }
+      };
+      sk.addEventListener('pointerdown', (ev) => {
+        if (!decks[s].engine?.duration || ev.button !== 0) return;
+        ev.preventDefault(); sk.setPointerCapture(ev.pointerId); seeking[s] = true; sk.classList.add('is-drag'); go(at(ev));
+      });
+      sk.addEventListener('pointermove', (ev) => { if (seeking[s]) go(at(ev)); });
+      const end = (ev) => { if (!seeking[s]) return; go(at(ev), true); seeking[s] = false; sk.classList.remove('is-drag'); };
+      sk.addEventListener('pointerup', end); sk.addEventListener('pointercancel', () => { seeking[s] = false; sk.classList.remove('is-drag'); });
+      sk.addEventListener('keydown', (ev) => {
+        const e = decks[s].engine; if (!e?.duration) return;
+        const step = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5, PageUp: 30, PageDown: -30 }[ev.key];
+        const to = ev.key === 'Home' ? 0 : ev.key === 'End' ? e.duration - 1 : step != null ? e.time + step : null;
+        if (to == null) return;
+        ev.preventDefault(); e.seek(Math.max(0, Math.min(e.duration - 0.5, to)));
       });
     });
     window.addEventListener('resize', () => { if (isOpen) sizeCanvases(); });
@@ -353,6 +373,7 @@
 
   /* ---------------- drawing ---------------- */
   const dpr = () => window.devicePixelRatio || 1;
+  const seeking = { A: false, B: false };
   function sizeCanvases() {
     root.querySelectorAll('canvas').forEach((c) => { c.width = Math.max(1, Math.round(c.clientWidth * dpr())); c.height = Math.max(1, Math.round(c.clientHeight * dpr())); });
   }
@@ -387,32 +408,11 @@
       }
     }
   }
-  function drawOverview(c, d, color) {
-    const g = c.getContext('2d'), W = c.width, H = c.height, e = d.engine;
-    g.clearRect(0, 0, W, H);
-    if (!e || !e.duration) return;
-    if (e.kind === 'local' && e.peaks) {
-      if (e._ovW !== W || e._ovFor !== e.peaks) {
-        const per = e.peaks.length / W; e._ov = new Float32Array(W);
-        for (let x = 0; x < W; x++) { let m = 0; for (let i = Math.floor(x * per); i < Math.floor((x + 1) * per); i++) if (e.peaks[i] > m) m = e.peaks[i]; e._ov[x] = m; }
-        e._ovW = W; e._ovFor = e.peaks;
-      }
-      const px = (e.time / e.duration) * W;
-      for (let x = 0; x < W; x++) { const h = Math.min(1, e._ov[x]) * H; g.globalAlpha = x < px ? 0.4 : 0.9; g.fillStyle = color; g.fillRect(x, (H - h) / 2, 1, h); }
-      g.globalAlpha = 1;
-    } else {
-      const th = 6 * dpr(), y = (H - th) / 2, r = th / 2, px = (e.time / e.duration) * W;
-      const bar = (x, w) => { g.beginPath(); g.roundRect(x, y, Math.max(w, th), th, r); g.fill(); };
-      g.fillStyle = 'rgba(255,255,255,.07)'; bar(0, W);
-      g.fillStyle = color; if (px > 0) bar(0, px);
-      g.shadowColor = color; g.shadowBlur = 10 * dpr(); g.fillStyle = '#fff';
-      g.beginPath(); g.arc(Math.min(W - 6 * dpr(), Math.max(6 * dpr(), px)), H / 2, 5 * dpr(), 0, Math.PI * 2); g.fill();
-      g.shadowBlur = 0;
-      return;
-    }
-    g.fillStyle = css('--text'); g.fillRect(Math.round((e.time / e.duration) * W), 0, 2 * dpr(), H);
+  function splitTitle(t) {
+    const clean = String(t || '').replace(/\s*[([][^)\]]*\b(official|lyrics?|video|audio|visuali[sz]er|4k|hd|hq|mv|clip)\b[^)\]]*[)\]]/gi, '').trim();
+    const m = clean.match(/^(.+?)\s+[-–—]\s+(.+)$/);
+    return m ? { artist: m[1].trim(), song: m[2].trim() } : { artist: '', song: clean || String(t || '') };
   }
-
   const mmss = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   // the waveforms show unless the Waveform switch in the header is off (remembered between visits)
   let waveOn = localStorage.getItem('loudbox-dj-waveform') === 'on'; // hidden until switched on
@@ -433,17 +433,24 @@
     for (const s of SIDES) {
       const d = decks[s], e = d.engine, color = css(s === 'A' ? '--deck-a' : '--deck-b');
       drawWave(root.querySelector(`.dj-wave[data-side="${s}"]`), d, color);
-      drawOverview(root.querySelector(`.dj-over[data-side="${s}"]`), d, color);
-      const nameEl = field(s, 'name'), name = e ? d.title : 'Empty deck';
-      if (nameEl.textContent !== name) { nameEl.textContent = name; nameEl.title = e ? d.title : ''; } // full name on hover if it's cut off
+      const parts = e ? splitTitle(d.title) : null;
+      const nameEl = field(s, 'name'), name = parts ? parts.song : 'Empty deck';
+      if (nameEl.textContent !== name) { nameEl.textContent = name; nameEl.title = e ? d.title : ''; } // full title on hover
+      const where = e ? (e.kind === 'yt' ? 'YouTube' : 'this PC') : '';
+      const artist = !e ? 'Drag a song here, or press Load a song' : parts.artist ? `${parts.artist}, from ${where}` : `From ${where}`;
+      if (field(s, 'artist').textContent !== artist) field(s, 'artist').textContent = artist;
       const bpm = e?.bpm ? e.bpm * (e.kind === 'local' ? e.rate : 1) : null;
       const bpmEl = field(s, 'bpm');
-      bpmEl.textContent = bpm ? `${bpm.toFixed(1)} BPM` : e ? 'Tempo unknown' : '';
-      bpmEl.classList.toggle('is-unknown', !!e && !bpm);
-      const from = e ? (e.kind === 'yt' ? 'YouTube' : 'This PC') : 'Drag a song here, or press Load a song';
-      if (field(s, 'deckfrom').textContent !== from) field(s, 'deckfrom').textContent = from;
-      field(s, 'left').textContent = e?.duration ? `−${mmss(e.duration - e.time)}` : '';
-      field(s, 'elapsed').textContent = e?.duration ? `${mmss(e.time)} / ${mmss(e.duration)}` : '';
+      bpmEl.textContent = bpm ? bpm.toFixed(1) : '–';
+      field(s, 'bpmlabel').textContent = bpm ? 'BPM' : 'BPM unknown';
+      bpmEl.classList.toggle('is-unknown', !bpm);
+      field(s, 'left').textContent = e?.duration ? `−${mmss(e.duration - e.time)}` : '–';
+      field(s, 'total').textContent = e?.duration ? `of ${mmss(e.duration)}` : '';
+      const sk = root.querySelector(`.dj-seek[data-side="${s}"]`), dur = e?.duration || 0;
+      if (!seeking[s]) sk.style.setProperty('--p', dur ? Math.min(1, e.time / dur) : 0);
+      sk.tabIndex = dur ? 0 : -1;
+      sk.setAttribute('aria-valuemax', String(Math.round(dur))); sk.setAttribute('aria-valuenow', String(Math.round(e?.time || 0)));
+      sk.setAttribute('aria-valuetext', dur ? `${mmss(e.time)} of ${mmss(dur)}` : 'No song');
       const card = root.querySelector(`.dj-track[data-side="${s}"]`);
       card.classList.toggle('is-playing', !!e?.playing); card.classList.toggle('is-empty', !e);
       field(s, 'eject').hidden = !e;
