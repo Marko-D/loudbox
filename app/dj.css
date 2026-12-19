@@ -785,3 +785,9 @@ body.dj-open .tb-brand { display: none; }
 #dj-auto .dj-ghead .dj-toggle:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 999px; }
 #dj-auto .dj-vispick.is-off { opacity: 1; }
 #dj-auto .dj-vispick.is-off .dj-tiles { opacity: .5; }
+
+/* the song picker stays on screen however long its list is: the dialog is centred in a row
+   no taller than the window, and its list scrolls inside it (195 songs from this PC used to push it 5,000 px down) */
+.dj-picker { grid-template-rows: minmax(0, 1fr); }
+.dj-pk { align-self: center; min-height: 0; }
+.dj-pk-body { flex: 1 1 auto; min-height: 0; }
