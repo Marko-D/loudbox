@@ -655,3 +655,8 @@ body.dj-open #tb-search, body.dj-open #tb-dj { display: none; }
 .is-empty .dj-seek::before { background: repeating-linear-gradient(90deg, rgba(255,255,255,.08) 0 8px, transparent 8px 14px); }
 .is-empty .dj-seek i, .is-empty .dj-seek b { display: none; }
 @media (prefers-reduced-motion: reduce) { .dj-seek::before, .dj-seek i, .dj-seek b, .dj-info .dj-track { transition: none; } }
+/* readouts a size smaller */
+.dj-info .dj-ro b { font-size: 18px; }
+.dj-info .dj-ro small { font-size: 10.5px; margin-top: 4px; }
+.dj-info .dj-ro { padding: 0 12px; }
+.dj-info .dj-ro + .dj-ro { min-width: 54px; }
