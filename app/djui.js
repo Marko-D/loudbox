@@ -65,6 +65,7 @@
         <div class="dj-vis-tools"><button class="dj-vis-btn" id="dj-vis-full" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24"><path class="ico-in" d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/><path class="ico-out" d="M8 4h2v6H4V8h4zm6 0h2v4h4v2h-6zM4 14h6v6H8v-4H4zm10 0h6v2h-4v4h-2z"/></svg></button><button class="dj-vis-btn" id="dj-vis-shuffle" aria-label="Change the visuals" title="Change the visuals"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-2.2 3-1.2-1.7L12.4 6H17zM3 6h4.6l8 11H17v-3l4 4-4 4v-3h-2.6l-8-11H3zm0 11h4l2.2-3 1.2 1.71-2.8 3.8-1.2-1.7L8.6 19H3z"/></svg></button></div>
       </div>
       <div class="dj-info">${SIDES.map((s) => `<div class="dj-track" data-side="${s}" data-drop="${s}">
+          <canvas class="dj-cardwave" data-side="${s}" aria-hidden="true" hidden></canvas>
           <span class="dj-letter" aria-hidden="true">${s}</span>
           <div class="dj-meta"><span class="dj-name" data-f="name">Empty deck</span><span class="dj-artist" data-f="artist">Drag a song here, or press Load a song</span></div>
           <div class="dj-read">
@@ -413,6 +414,28 @@
     const m = clean.match(/^(.+?)\s+[-–—]\s+(.+)$/);
     return m ? { artist: m[1].trim(), song: m[2].trim() } : { artist: '', song: clean || String(t || '') };
   }
+  // the song's waveform, faint behind its deck card (songs from this PC only: YouTube keeps its sound to itself)
+  function drawCardWave(c, d, color) {
+    const e = d.engine, show = !!(e && e.kind === 'local' && e.peaks && e.duration);
+    if (c.hidden === show) c.hidden = !show;
+    if (!show) return;
+    const w = Math.max(1, Math.round(c.clientWidth * dpr())), h = Math.max(1, Math.round(c.clientHeight * dpr()));
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const g = c.getContext('2d'), step = 3 * dpr(), n = Math.floor(w / step);
+    if (e._cwN !== n || e._cwFor !== e.peaks) {
+      const per = e.peaks.length / n; e._cw = new Float32Array(n);
+      for (let x = 0; x < n; x++) { let m = 0; for (let i = Math.floor(x * per); i < Math.floor((x + 1) * per); i++) if (e.peaks[i] > m) m = e.peaks[i]; e._cw[x] = m; }
+      e._cwN = n; e._cwFor = e.peaks;
+    }
+    g.clearRect(0, 0, w, h); g.fillStyle = color;
+    const played = (e.time / e.duration) * n, bw = Math.max(1, step - 1 * dpr());
+    for (let x = 0; x < n; x++) {
+      const bh = Math.max(1 * dpr(), Math.min(1, e._cw[x]) * h * 0.8);
+      g.globalAlpha = x < played ? 0.22 : 0.09; // faint, so the words on the card stay easy to read
+      g.fillRect(x * step, (h - bh) / 2, bw, bh);
+    }
+    g.globalAlpha = 1;
+  }
   const mmss = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   // the waveforms show unless the Waveform switch in the header is off (remembered between visits)
   let waveOn = localStorage.getItem('loudbox-dj-waveform') === 'on'; // hidden until switched on
@@ -433,6 +456,7 @@
     for (const s of SIDES) {
       const d = decks[s], e = d.engine, color = css(s === 'A' ? '--deck-a' : '--deck-b');
       drawWave(root.querySelector(`.dj-wave[data-side="${s}"]`), d, color);
+      drawCardWave(root.querySelector(`.dj-cardwave[data-side="${s}"]`), d, color);
       const parts = e ? splitTitle(d.title) : null;
       const nameEl = field(s, 'name'), name = parts ? parts.song : 'Empty deck';
       if (nameEl.textContent !== name) { nameEl.textContent = name; nameEl.title = e ? d.title : ''; } // full title on hover

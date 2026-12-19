@@ -660,3 +660,8 @@ body.dj-open #tb-search, body.dj-open #tb-dj { display: none; }
 .dj-info .dj-ro small { font-size: 10.5px; margin-top: 4px; }
 .dj-info .dj-ro { padding: 0 12px; }
 .dj-info .dj-ro + .dj-ro { min-width: 54px; }
+
+/* the song's waveform as the card's background, behind everything on it */
+.dj-info .dj-track > * { position: relative; z-index: 1; }
+.dj-info .dj-track > .dj-cardwave { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; }
+.dj-info .dj-cardwave[hidden] { display: none; }
