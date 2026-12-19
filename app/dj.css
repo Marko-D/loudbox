@@ -563,3 +563,47 @@
 
 /* while the DJ mixer is open, the title bar keeps only the logo and window buttons */
 body.dj-open #tb-search, body.dj-open #tb-dj { display: none; }
+
+/* Visuals and Waveform switches sit on the left, after the title and the auto mix note */
+.dj-head .dj-toggle { margin-left: 0; }
+.dj-head .dj-toggle:first-of-type { margin-left: 8px; }
+
+/* ---------- deck title cards: letter badge, name with source and tempo, clock, progress ---------- */
+.dj-info .dj-track {
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  grid-template-areas: "letter meta clock" "over over over";
+  column-gap: 12px; row-gap: 8px; padding: 12px 14px 10px;
+  position: relative; overflow: hidden; transition: border-color .2s;
+}
+.dj-info .dj-track::before { /* deck colour edge, lit while the deck plays */
+  content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0;
+  background: var(--deck); opacity: 0; transition: opacity .2s;
+}
+.dj-info .dj-track.is-playing::before { opacity: 1; }
+.dj-info .dj-track.is-playing { border-color: color-mix(in srgb, var(--deck) 35%, var(--line)); }
+.dj-info .dj-letter {
+  grid-area: letter; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 11px;
+  font: 800 17px var(--display); color: var(--deck);
+  background: color-mix(in srgb, var(--deck) 14%, transparent); border: 1px solid color-mix(in srgb, var(--deck) 35%, transparent);
+  transition: background .2s, color .2s, box-shadow .2s;
+}
+.dj-info .is-playing .dj-letter { background: var(--deck); color: #15121f; box-shadow: 0 0 18px -2px color-mix(in srgb, var(--deck) 70%, transparent); }
+.dj-info .dj-meta { grid-area: meta; display: grid; gap: 3px; min-width: 0; }
+.dj-info .dj-name { font: 600 15px var(--body); }
+.dj-info .is-empty .dj-name { color: var(--muted); }
+.dj-info .dj-sub { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; color: var(--muted); }
+.dj-info .dj-from { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dj-info .dj-bpm { grid-area: auto; font: 700 12px var(--display); color: var(--deck); padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--deck) 14%, transparent); white-space: nowrap; }
+.dj-info .dj-bpm:empty { display: none; }
+.dj-info .dj-bpm.is-unknown { color: var(--muted); background: rgba(255,255,255,.05); font-weight: 600; }
+.dj-info .dj-clock { grid-area: clock; display: grid; justify-items: end; gap: 2px; align-self: center; }
+.dj-info .dj-left { grid-area: auto; min-width: 0; font: 700 19px var(--display); color: var(--text); letter-spacing: .01em; }
+.dj-info .dj-elapsed { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.dj-info .dj-left:empty, .dj-info .dj-elapsed:empty { display: none; }
+.dj-info .dj-over { grid-area: over; height: 22px; margin: 0; }
+.dj-info .is-empty .dj-over { height: 6px; border-radius: 3px; background: repeating-linear-gradient(90deg, rgba(255,255,255,.08) 0 8px, transparent 8px 14px); }
+@media (prefers-reduced-motion: reduce) { .dj-info .dj-track, .dj-info .dj-track::before, .dj-info .dj-letter { transition: none; } }
+.dj-info .dj-meta > .dj-name, .dj-info .dj-meta > .dj-sub, .dj-info .dj-clock > * { grid-area: auto; }
+.dj-info .dj-meta > .dj-name { grid-row: 1; }
+.dj-info .dj-meta > .dj-sub { grid-row: 2; }

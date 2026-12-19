@@ -65,8 +65,10 @@
         <div class="dj-vis-tools"><button class="dj-vis-btn" id="dj-vis-full" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24"><path class="ico-in" d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/><path class="ico-out" d="M8 4h2v6H4V8h4zm6 0h2v4h4v2h-6zM4 14h6v6H8v-4H4zm10 0h6v2h-4v4h-2z"/></svg></button><button class="dj-vis-btn" id="dj-vis-shuffle" aria-label="Change the visuals" title="Change the visuals"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-2.2 3-1.2-1.7L12.4 6H17zM3 6h4.6l8 11H17v-3l4 4-4 4v-3h-2.6l-8-11H3zm0 11h4l2.2-3 1.2 1.71-2.8 3.8-1.2-1.7L8.6 19H3z"/></svg></button></div>
       </div>
       <div class="dj-info">${SIDES.map((s) => `<div class="dj-track" data-side="${s}" data-drop="${s}">
-          <span class="dj-letter">${s}</span><span class="dj-name" data-f="name">Empty deck</span>
-          <span class="dj-bpm" data-f="bpm"></span><span class="dj-left" data-f="left"></span>
+          <span class="dj-letter" aria-hidden="true">${s}</span>
+          <div class="dj-meta"><span class="dj-name" data-f="name">Empty deck</span>
+            <span class="dj-sub"><span class="dj-from" data-f="deckfrom">Drag a song here, or press Load a song</span><span class="dj-bpm" data-f="bpm"></span></span></div>
+          <div class="dj-clock"><span class="dj-left" data-f="left"></span><span class="dj-elapsed" data-f="elapsed"></span></div>
           <canvas class="dj-over" data-side="${s}" title="Click to jump"></canvas></div>`).join('')}</div>
       <div class="dj-console">
       <div class="dj-body">${deckHtml('A')}<div class="dj-mixer">${channel('A')}${channel('B')}</div>${deckHtml('B')}</div>
@@ -399,8 +401,14 @@
       for (let x = 0; x < W; x++) { const h = Math.min(1, e._ov[x]) * H; g.globalAlpha = x < px ? 0.4 : 0.9; g.fillStyle = color; g.fillRect(x, (H - h) / 2, 1, h); }
       g.globalAlpha = 1;
     } else {
-      g.fillStyle = css('--line'); g.fillRect(0, H / 2 - 1, W, 2);
-      g.fillStyle = color; g.fillRect(0, H / 2 - 1, (e.time / e.duration) * W, 2);
+      const th = 6 * dpr(), y = (H - th) / 2, r = th / 2, px = (e.time / e.duration) * W;
+      const bar = (x, w) => { g.beginPath(); g.roundRect(x, y, Math.max(w, th), th, r); g.fill(); };
+      g.fillStyle = 'rgba(255,255,255,.07)'; bar(0, W);
+      g.fillStyle = color; if (px > 0) bar(0, px);
+      g.shadowColor = color; g.shadowBlur = 10 * dpr(); g.fillStyle = '#fff';
+      g.beginPath(); g.arc(Math.min(W - 6 * dpr(), Math.max(6 * dpr(), px)), H / 2, 5 * dpr(), 0, Math.PI * 2); g.fill();
+      g.shadowBlur = 0;
+      return;
     }
     g.fillStyle = css('--text'); g.fillRect(Math.round((e.time / e.duration) * W), 0, 2 * dpr(), H);
   }
@@ -429,8 +437,15 @@
       const nameEl = field(s, 'name'), name = e ? d.title : 'Empty deck';
       if (nameEl.textContent !== name) { nameEl.textContent = name; nameEl.title = e ? d.title : ''; } // full name on hover if it's cut off
       const bpm = e?.bpm ? e.bpm * (e.kind === 'local' ? e.rate : 1) : null;
-      field(s, 'bpm').textContent = bpm ? `${bpm.toFixed(1)} BPM` : e ? 'Tempo unknown' : '';
+      const bpmEl = field(s, 'bpm');
+      bpmEl.textContent = bpm ? `${bpm.toFixed(1)} BPM` : e ? 'Tempo unknown' : '';
+      bpmEl.classList.toggle('is-unknown', !!e && !bpm);
+      const from = e ? (e.kind === 'yt' ? 'YouTube' : 'This PC') : 'Drag a song here, or press Load a song';
+      if (field(s, 'deckfrom').textContent !== from) field(s, 'deckfrom').textContent = from;
       field(s, 'left').textContent = e?.duration ? `−${mmss(e.duration - e.time)}` : '';
+      field(s, 'elapsed').textContent = e?.duration ? `${mmss(e.time)} / ${mmss(e.duration)}` : '';
+      const card = root.querySelector(`.dj-track[data-side="${s}"]`);
+      card.classList.toggle('is-playing', !!e?.playing); card.classList.toggle('is-empty', !e);
       field(s, 'eject').hidden = !e;
       field(s, 'pitchv').textContent = `${d.pitch >= 0 ? '+' : '−'}${Math.abs(d.pitch * DM.PITCH_RANGE * 100).toFixed(1)}%`;
       const yt = e?.kind === 'yt';
