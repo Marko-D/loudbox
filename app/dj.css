@@ -557,3 +557,6 @@
   .dj .dj-vis:not(:fullscreen), .dj:has(.dj-waves:not([hidden])):has(.dj-vis:not([hidden])) .dj-vis:not(:fullscreen) { height: auto; min-height: 110px; }
   .dj-console .dj-body { align-self: center; }
 }
+
+/* auto mix card: no status line or progress bar; the chip next to the title already says what's next */
+#dj-auto #dj-auto-line, #dj-auto #dj-auto-meter { display: none; }

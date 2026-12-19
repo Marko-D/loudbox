@@ -84,7 +84,7 @@ The **×** in the corner of a deck's video or platter removes its song.
 - **Crossfade length**: 4 to 15 seconds.
 - **Order** sorts Up next by tempo: Same tempo, Build up, Wind down or Peak.
 - The next song loads on the free deck a few seconds before the mix point. Two songs from this PC with close tempos are synced first, and the crossfader moves across by itself.
-- A line under the switch (and next to the DJ mixer title) says what happens next, for example "Next blend in 0:35".
+- A note next to the DJ mixer title says what happens next, for example "Next blend in 0:35".
 - When Up next is empty, the last song plays out and auto mix switches off.
 
 ## Phone remote
