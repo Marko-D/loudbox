@@ -16,8 +16,10 @@ const TYPES = {
 
 // Keep one running copy; a second launch focuses the first window.
 // Same id as the installer's shortcuts, so a pinned taskbar icon and the open window group together
-// and show Loudbox's icon.
-app.setAppUserModelId('app.loudbox.player');
+// and show Loudbox's icon. Run from source it gets an id of its own: then it never borrows the installed
+// app's pin, and Windows keeps no old Electron icon for it.
+const APP_ID = process.defaultApp ? 'app.loudbox.player.dev' : 'app.loudbox.player';
+app.setAppUserModelId(APP_ID);
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
@@ -94,7 +96,7 @@ async function createWindow() {
   if (process.platform === 'win32') {
     const dev = !!process.defaultApp;
     win.setAppDetails({
-      appId: 'app.loudbox.player',
+      appId: APP_ID,
       appIconPath: dev ? path.join(__dirname, 'build', 'icon.ico') : process.execPath,
       appIconIndex: 0,
       relaunchCommand: dev ? `"${process.execPath}" "${app.getAppPath()}"` : `"${process.execPath}"`,
