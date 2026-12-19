@@ -98,7 +98,9 @@ async function createWindow() {
     // the DJ visuals in their own window, to drag onto another screen
     if (frameName === 'loudbox-visuals' && (!url || url === 'about:blank')) {
       return { action: 'allow', overrideBrowserWindowOptions: {
-        width: 960, height: 540, minWidth: 320, minHeight: 180, frame: true, autoHideMenuBar: true,
+        width: 960, height: 580, minWidth: 320, minHeight: 220, autoHideMenuBar: true,
+        // Loudbox's dark title bar; Windows still draws its own minimise, maximise and close buttons on it
+        titleBarStyle: 'hidden', titleBarOverlay: { color: '#100e1a', symbolColor: '#f1edf9', height: 40 },
         title: 'Loudbox DJ visuals', backgroundColor: '#0b0a13', icon: path.join(__dirname, 'app', 'icon-512.png'),
       } };
     }

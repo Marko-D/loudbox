@@ -311,10 +311,27 @@
     pop = w;
     const doc = w.document;
     doc.title = 'Loudbox DJ visuals';
-    doc.body.style.cssText = 'margin:0;background:#0b0a13;overflow:hidden';
     doc.body.replaceChildren();
+    // in the Windows app the window has Loudbox's own dark title bar: the logo and name, then Windows' buttons on the right
+    const bar = !!window.loudboxWin;
+    const css = doc.createElement('style');
+    css.textContent = 'html,body{margin:0;height:100%;background:#0b0a13;overflow:hidden;color:#f1edf9}'
+      + 'body{display:flex;flex-direction:column}'
+      + '.hd{flex:none;height:40px;display:flex;align-items:center;gap:9px;padding:0 14px;background:#100e1a;-webkit-app-region:drag;app-region:drag;user-select:none;'
+      + 'font:800 15px "Bricolage Grotesque","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;letter-spacing:-0.02em}'
+      + '.hd img{width:20px;height:20px}.hd b{color:#b69cff;font-weight:inherit}.hd small{font:500 13px "Figtree","Segoe UI",system-ui,sans-serif;color:#9c93b8;letter-spacing:0;margin-left:2px}'
+      + 'canvas{display:block;flex:1;min-height:0;width:100%;cursor:pointer}'
+      + ':fullscreen .hd{display:none}';
+    doc.head.appendChild(css);
+    const fonts = doc.createElement('link'); fonts.rel = 'stylesheet';
+    fonts.href = 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Figtree:wght@500&display=swap';
+    doc.head.appendChild(fonts);
+    if (bar) {
+      const hd = doc.createElement('header'); hd.className = 'hd';
+      hd.innerHTML = '<img src="' + location.origin + '/dj-icon.svg" alt=""><span>loudbox<b>dj</b></span><small>Visuals</small>';
+      doc.body.appendChild(hd);
+    }
     const c = doc.createElement('canvas');
-    c.style.cssText = 'display:block;width:100vw;height:100vh;cursor:pointer';
     c.title = 'Double-click for full screen';
     c.ondblclick = () => (doc.fullscreenElement ? doc.exitFullscreen() : doc.documentElement.requestFullscreen()).catch(() => {});
     doc.body.appendChild(c);
