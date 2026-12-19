@@ -561,7 +561,7 @@
 /* auto mix card: no status line or progress bar; the chip next to the title already says what's next */
 #dj-auto #dj-auto-line, #dj-auto #dj-auto-meter { display: none; }
 
-/* while the DJ mixer is open, the title bar keeps only the logo and window buttons */
+/* while Loudbox DJ is open, its own header takes the logo's place in the title bar */
 body.dj-open #tb-search, body.dj-open #tb-dj { display: none; }
 
 /* Visuals and Waveform switches sit on the left, after the title and the auto mix note */
@@ -665,3 +665,20 @@ body.dj-open #tb-search, body.dj-open #tb-dj { display: none; }
 .dj-info .dj-track > * { position: relative; z-index: 1; }
 .dj-info .dj-track > .dj-cardwave { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; }
 .dj-info .dj-cardwave[hidden] { display: none; }
+
+/* ---------- the DJ view's header lives in the title bar, where the Loudbox logo is ---------- */
+body.dj-open .tb-brand { display: none; }
+.dj > .dj-head {
+  position: fixed; z-index: 61; top: 0; left: max(10px, env(safe-area-inset-left, 0px));
+  height: var(--tb-h, 48px); min-height: 0; flex-wrap: nowrap; gap: 8px;
+  -webkit-app-region: drag; app-region: drag;
+}
+.dj > .dj-head button { -webkit-app-region: no-drag; app-region: no-drag; }
+.dj > .dj-head .dj-icon { width: 32px; height: 32px; }
+.dj > .dj-head .dj-icon svg { width: 16px; height: 16px; }
+.dj > .dj-head h2 { font: 800 17px var(--display); letter-spacing: -0.02em; margin: 0 6px 0 0; white-space: nowrap; }
+.dj > .dj-head .dj-status { margin-left: 0; padding: 4px 11px 4px 9px; font-size: 12.5px; white-space: nowrap; }
+.dj > .dj-head .dj-toggle { height: 30px; font-size: 12.5px; padding: 0 12px 0 8px; }
+.dj > .dj-head .dj-toggle:first-of-type { margin-left: 4px; }
+/* the grid's first row held the header; with it in the title bar, the content starts at the top */
+.dj > .dj-head + * { margin-top: 0; }
