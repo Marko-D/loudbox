@@ -777,3 +777,11 @@ body.dj-open .tb-brand { display: none; }
 .mobile-nav .nav-dj::before { display: none; }
 .mobile-nav .nav-dj img { width: 26px; height: 26px; }
 .mobile-nav .nav-dj span { font-family: inherit; font-weight: 600; color: inherit; }
+
+/* the Visuals switch in its section, on the right of the heading */
+#dj-auto .dj-ghead .dj-toggle { margin-left: auto; height: auto; padding: 4px 0 4px 6px; border: 0; background: none; font-size: 0; gap: 0; }
+#dj-auto .dj-ghead .dj-toggle i { width: 30px; height: 18px; border-radius: 9px; }
+#dj-auto .dj-ghead .dj-toggle i::after { top: 3px; left: 3px; }
+#dj-auto .dj-ghead .dj-toggle:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 999px; }
+#dj-auto .dj-vispick.is-off { opacity: 1; }
+#dj-auto .dj-vispick.is-off .dj-tiles { opacity: .5; }

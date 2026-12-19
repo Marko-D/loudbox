@@ -54,13 +54,9 @@
         <h2 aria-label="Loudbox DJ">loudbox<span>dj</span></h2>
         <span class="dj-status" id="dj-status" hidden><i></i><span></span></span>
         <button class="dj-toggle" id="dj-vis-toggle" role="switch" aria-checked="false" title="Show or hide visuals that move with the music"><i></i>Visuals</button>
-        <button class="dj-toggle" id="dj-wave-toggle" role="switch" aria-checked="false" title="Show or hide the waveforms"><i></i>Waveform</button>
       </div>
       <section class="dj-card dj-auto" id="dj-auto" aria-label="Auto mix"></section>
-      <div class="dj-waves">
-        ${SIDES.map((s) => `<canvas class="dj-wave" data-side="${s}" aria-hidden="true"></canvas>`).join('')}
-        <div class="dj-playhead"></div>
-      </div>
+      <div class="dj-waves" hidden></div><!-- the waveform strip is gone (each deck card shows its song's waveform); kept empty and hidden because the layout rules key off it -->
       <div class="dj-vis" hidden>
         <canvas id="dj-vis-canvas" aria-hidden="true"></canvas>
         <div class="dj-vis-tools"><button class="dj-vis-btn" id="dj-vis-pop" aria-label="Open in its own window" title="Open in its own window: drag it to another screen. Close that window to bring the visuals back"><svg viewBox="0 0 24 24"><path d="M14 3h7v7h-2V6.4l-7.3 7.3-1.4-1.4L17.6 5H14zM5 5h6v2H6v11h11v-5h2v7H4V5z"/></svg></button><button class="dj-vis-btn" id="dj-vis-full" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24"><path class="ico-in" d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/><path class="ico-out" d="M8 4h2v6H4V8h4zm6 0h2v4h4v2h-6zM4 14h6v6H8v-4H4zm10 0h6v2h-4v4h-2z"/></svg></button><button class="dj-vis-btn" id="dj-vis-shuffle" aria-label="Change the visuals" title="Change the visuals"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-2.2 3-1.2-1.7L12.4 6H17zM3 6h4.6l8 11H17v-3l4 4-4 4v-3h-2.6l-8-11H3zm0 11h4l2.2-3 1.2 1.71-2.8 3.8-1.2-1.7L8.6 19H3z"/></svg></button></div>
@@ -131,13 +127,6 @@
 
   function wire() {
     $$('#dj-close').onclick = close;
-    const wt = $$('#dj-wave-toggle');
-    wt.setAttribute('aria-checked', String(waveOn));
-    wt.onclick = () => {
-      waveOn = !waveOn;
-      localStorage.setItem('loudbox-dj-waveform', waveOn ? 'on' : 'off');
-      wt.setAttribute('aria-checked', String(waveOn));
-    };
     root.addEventListener('click', (ev) => {
       const b = ev.target.closest('[data-act]');
       if (b) {
@@ -432,35 +421,6 @@
   }
   const css = (name) => getComputedStyle(root).getPropertyValue(name).trim();
 
-  function drawWave(c, d, color) {
-    const g = c.getContext('2d'), W = c.width, H = c.height, e = d.engine;
-    g.clearRect(0, 0, W, H);
-    const note = (t) => { g.fillStyle = css('--muted'); g.font = `${13 * dpr()}px ${css('--body')}`; g.textAlign = 'left'; g.fillText(t, 30 * dpr(), H / 2 + 4 * dpr()); };
-    g.fillStyle = color; g.globalAlpha = 0.9; g.font = `800 ${12 * dpr()}px ${css('--display')}`; g.textAlign = 'left';
-    g.fillText(d.side, 10 * dpr(), 18 * dpr()); g.globalAlpha = 1;
-    if (!e) return note(`Load a song on deck ${d.side}`);
-    if (e.kind !== 'local' || !e.peaks) return note('YouTube songs have no waveform. Volume and crossfader still work.');
-    const span = 8 * e.rate, t0 = e.time - span / 2, pps = 150, perX = (span * pps) / W, mid = H / 2;
-    for (let x = 0; x < W; x += 2) {
-      let m = 0;
-      const a = Math.floor((t0 * pps) + x * perX), b = Math.max(a + 1, Math.floor((t0 * pps) + (x + 2) * perX));
-      for (let i = Math.max(0, a); i < b && i < e.peaks.length; i++) if (e.peaks[i] > m) m = e.peaks[i];
-      const h = Math.min(1, m) * (H * 0.92);
-      g.globalAlpha = x < W / 2 ? 0.45 : 1;
-      g.fillStyle = color;
-      g.fillRect(x, mid - h / 2, 1.5, h);
-    }
-    g.globalAlpha = 1;
-    if (e.bpm) {
-      const period = 60 / e.bpm;
-      for (let k = Math.ceil((t0 - e.phase) / period); ; k++) {
-        const t = e.phase + k * period, x = ((t - t0) / span) * W;
-        if (x > W) break;
-        g.fillStyle = k % 4 === 0 ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.18)';
-        g.fillRect(Math.round(x), 0, k % 4 === 0 ? 2 : 1, H);
-      }
-    }
-  }
   function splitTitle(t) {
     const clean = String(t || '').replace(/\s*[([][^)\]]*\b(official|lyrics?|video|audio|visuali[sz]er|4k|hd|hq|mv|clip)\b[^)\]]*[)\]]/gi, '').trim();
     const m = clean.match(/^(.+?)\s+[-–—]\s+(.+)$/);
@@ -489,25 +449,10 @@
     g.globalAlpha = 1;
   }
   const mmss = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-  // the waveforms show unless the Waveform switch in the header is off (remembered between visits)
-  let waveOn = localStorage.getItem('loudbox-dj-waveform') === 'on'; // hidden until switched on
-  let laneKey = null; // null, not '': with the waveforms off the key is '' and they must still be hidden the first time
-  function lanes() {
-    const show = waveOn ? SIDES : [], key = show.join('');
-    if (key === laneKey) return;
-    laneKey = key;
-    const waves = $$('.dj-waves');
-    SIDES.forEach((s) => { root.querySelector(`.dj-wave[data-side="${s}"]`).hidden = !show.includes(s); });
-    waves.hidden = !show.length;
-    waves.classList.toggle('is-single', show.length === 1);
-    sizeCanvases();
-  }
   function frame() {
     if (!isOpen) return;
-    lanes();
     for (const s of SIDES) {
       const d = decks[s], e = d.engine, color = css(s === 'A' ? '--deck-a' : '--deck-b');
-      drawWave(root.querySelector(`.dj-wave[data-side="${s}"]`), d, color);
       drawCardWave(root.querySelector(`.dj-cardwave[data-side="${s}"]`), d, color);
       const parts = e ? splitTitle(d.title) : null;
       const nameEl = field(s, 'name'), name = parts ? parts.song : 'Empty deck';

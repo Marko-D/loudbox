@@ -267,6 +267,9 @@
     });
     const fill = card.querySelector('#dj-auto-fill');
     card.insertBefore(picker, fill && fill.parentNode === card ? fill : null);
+    // the Visuals switch sits on the right of this section's heading, like the Auto mix switch
+    const vt = UI.root.querySelector('#dj-vis-toggle');
+    if (vt) { vt.setAttribute('aria-label', 'Visuals'); picker.querySelector('.dj-ghead').appendChild(vt); }
     picker.classList.toggle('is-off', !visOn);
     renderPicker();
   }
