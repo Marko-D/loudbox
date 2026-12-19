@@ -508,3 +508,54 @@ body.blurred .tb-brand { opacity: .6; }
 .titlebar > .tb-search { grid-column: 2; width: 100%; translate: calc(max(14px, env(safe-area-inset-left, 0px)) / -2) 0; } /* the bar is padded on the left only */
 .titlebar > .win-controls { grid-column: 3; justify-self: end; }
 .titlebar > .tb-drag { display: none; } /* the whole bar is the drag area */
+
+/* ---------- Loudbox DJ look ----------
+   The main app wears the same clothes as Loudbox DJ: framed cards with a thin rim and a soft top light,
+   sentence-case headings, outlined tiles that light up orange when they're on, and a player bar built like the DJ console. */
+:root { --rim: inset 0 1px 0 rgba(255,255,255,.035), 0 18px 40px -24px rgba(0,0,0,.7); --card: linear-gradient(180deg, #1c182e, var(--panel)); }
+body {
+  background:
+    radial-gradient(900px 420px at 18% 115%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%),
+    radial-gradient(900px 420px at 82% 115%, color-mix(in srgb, #b69cff 8%, transparent), transparent 70%),
+    var(--ink);
+}
+.app { gap: 12px; padding: 2px max(14px, env(safe-area-inset-right, 0px)) 14px max(14px, env(safe-area-inset-left, 0px)); }
+.sidebar, .main, .nowpanel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--rim); }
+.main { overflow-x: hidden; }
+
+/* headings in sentence case, like "Auto mix" and "Up next" */
+.side-head { text-transform: none; letter-spacing: 0; font: 700 15px var(--display); color: var(--text); padding: 16px 12px 6px; }
+.np-label, .np-next-label { text-transform: none; letter-spacing: 0; font: 700 17px var(--display); color: var(--text); }
+.hero .eyebrow { text-transform: none; letter-spacing: 0; font: 600 13px var(--body); color: var(--muted); opacity: 1; }
+.track-head { text-transform: none; letter-spacing: 0; font-weight: 600; }
+
+/* the page header: a soft glow of its colour instead of a full wash */
+.hero { background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--hero, var(--accent)) 26%, transparent), transparent 62%); border-bottom: 1px solid var(--line); }
+
+/* menu: the page you're on is an outlined tile, lit orange */
+.nav-item { border: 1px solid transparent; }
+.nav .nav-item.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.side-pl.active { background: color-mix(in srgb, var(--accent) 10%, transparent); box-shadow: inset 0 0 0 1px var(--accent); }
+
+/* playlist and song cards are outlined tiles */
+.card { border: 1px solid var(--line); background: rgba(0,0,0,.16); border-radius: 14px; transition: border-color .12s, background .12s; }
+.card:hover { background: rgba(0,0,0,.16); border-color: color-mix(in srgb, var(--text) 30%, var(--line)); }
+.chip { border: 1px solid var(--line); background: rgba(0,0,0,.16); }
+.chip:hover { background: rgba(0,0,0,.16); color: var(--text); border-color: color-mix(in srgb, var(--text) 30%, var(--line)); }
+.chip.on { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--text); border-color: var(--accent); }
+.get-app { border: 1px solid var(--line); background: rgba(0,0,0,.16); }
+.get-app:hover { background: rgba(0,0,0,.16); border-color: color-mix(in srgb, var(--text) 30%, var(--line)); }
+.video-wrap { border: 1px solid var(--line); }
+.video-empty { background: #0b0a13; }
+
+/* the player bar is built like the DJ console */
+.bar { background: linear-gradient(180deg, #1d192f, #15121f); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--rim); padding-left: 14px; padding-right: 14px; }
+.play-btn { background: var(--accent); color: var(--accent-ink); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
+input[type=range] { background: linear-gradient(to right, var(--accent) var(--p, 0%), var(--line) var(--p, 0%)); }
+
+@media (max-width: 760px) {
+  .app { padding: 0; gap: 0; }
+  .main { border: 0; border-radius: 0; box-shadow: none; }
+  .bar { border-radius: 0; border-width: 1px 0 0; box-shadow: none; padding: 10px 16px; }
+  .mobile-nav .nav-item.active { color: var(--text); }
+}
