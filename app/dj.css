@@ -560,3 +560,6 @@
 
 /* auto mix card: no status line or progress bar; the chip next to the title already says what's next */
 #dj-auto #dj-auto-line, #dj-auto #dj-auto-meter { display: none; }
+
+/* while the DJ mixer is open, the title bar keeps only the logo and window buttons */
+body.dj-open #tb-search, body.dj-open #tb-dj { display: none; }
