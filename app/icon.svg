@@ -1,6 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#100e1a"/>
-  <circle cx="256" cy="256" r="172" fill="#ff7a3d"/>
-  <circle cx="256" cy="256" r="120" fill="#100e1a"/>
-  <path d="M226 196 L326 256 L226 316 Z" fill="#ff7a3d"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- the letters l and b; the bowl of the b is a speaker -->
+  <rect width="64" height="64" rx="14" fill="#100e1a"/>
+  <rect x="12" y="9" width="8" height="45" rx="4" fill="#f1edf9"/>
+  <rect x="25" y="9" width="8" height="45" rx="4" fill="#ff7a3d"/>
+  <circle cx="40" cy="40" r="10.5" fill="none" stroke="#ff7a3d" stroke-width="7.5"/>
+  <circle cx="40" cy="40" r="3" fill="#ff7a3d"/>
 </svg>

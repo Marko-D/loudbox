@@ -50,7 +50,8 @@
     root.innerHTML = `
       <div class="dj-head">
         <button class="dj-icon" id="dj-close" aria-label="Close Loudbox DJ" title="Close (Esc)">${SVG.close}</button>
-        <h2>Loudbox DJ</h2>
+        <img class="dj-logo" src="dj-icon.svg" alt="">
+        <h2 aria-label="Loudbox DJ">loudbox<span>dj</span></h2>
         <span class="dj-status" id="dj-status" hidden><i></i><span></span></span>
         <button class="dj-toggle" id="dj-vis-toggle" role="switch" aria-checked="false" title="Show or hide visuals that move with the music"><i></i>Visuals</button>
         <button class="dj-toggle" id="dj-wave-toggle" role="switch" aria-checked="false" title="Show or hide the waveforms"><i></i>Waveform</button>

@@ -682,3 +682,6 @@ body.dj-open .tb-brand { display: none; }
 .dj > .dj-head .dj-toggle:first-of-type { margin-left: 4px; }
 /* the grid's first row held the header; with it in the title bar, the content starts at the top */
 .dj > .dj-head + * { margin-top: 0; }
+/* the Loudbox DJ logo: the monogram with a fader and a lilac bowl, the name with a lilac "dj" */
+.dj > .dj-head .dj-logo { width: 24px; height: 24px; flex: none; margin-left: 2px; }
+.dj > .dj-head h2 span { color: var(--deck-b); }
