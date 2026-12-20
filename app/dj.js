@@ -143,14 +143,14 @@
     A: { side: 'A', engine: null, local: null, yt: null, title: '', key: '', fader: 0.9, pitch: 0, eq: { low: 0, mid: 0, high: 0 }, auto: null },
     B: { side: 'B', engine: null, local: null, yt: null, title: '', key: '', fader: 0.9, pitch: 0, eq: { low: 0, mid: 0, high: 0 }, auto: null },
   };
-  const mixer = { x: -1 }; // crossfader: -1 = A, 1 = B
+  const mixer = { x: -1, master: 1 }; // crossfader: -1 = A, 1 = B; master: overall volume, set from the phone remote
 
   function applyGains() {
     const xf = DM.xfadeGains(mixer.x);
     for (const d of Object.values(decks)) {
       if (!d.engine) continue;
       const share = d.auto != null ? d.auto : d.side === 'A' ? xf.a : xf.b; // auto mix sets its own share during a transition
-      d.engine.setGain(d.fader * share);
+      d.engine.setGain(d.fader * share * mixer.master);
     }
   }
 

@@ -72,3 +72,17 @@ test('playXfade: leaves the crossfader alone when the deck can be heard, or whil
   assert.equal(D.playXfade(-1, 'A', false), null);  // already on A
   assert.equal(D.playXfade(1, 'A', true), 'muted'); // B is playing: a mix in progress, only say why it's silent
 });
+
+test('remoteLead: the phone shows the deck you hear', () => {
+  const deck = (loaded, playing) => ({ loaded, playing });
+  // auto mix decides while it runs
+  assert.equal(D.remoteLead({ live: 'B', x: -1, A: deck(true, true), B: deck(true, true) }), 'B');
+  // a playing deck the crossfader lets through beats one it mutes
+  assert.equal(D.remoteLead({ live: null, x: 1, A: deck(true, true), B: deck(true, true) }), 'B');
+  assert.equal(D.remoteLead({ live: null, x: 1, A: deck(true, true), B: deck(true, false) }), 'A');
+  // nothing playing: the loaded deck the crossfader is on, else any loaded deck
+  assert.equal(D.remoteLead({ live: null, x: 1, A: deck(true, false), B: deck(true, false) }), 'B');
+  assert.equal(D.remoteLead({ live: null, x: 1, A: deck(true, false), B: deck(false, false) }), 'A');
+  // empty decks
+  assert.equal(D.remoteLead({ live: null, x: 0, A: deck(false, false), B: deck(false, false) }), null);
+});

@@ -174,7 +174,7 @@
   function stop(quiet) {
     clearInterval(timer); timer = 0;
     const wasFading = auto.t && auto.t.fading;
-    auto.on = false; auto.next = null; auto.t = null;
+    auto.on = false; auto.next = null; auto.t = null; auto.now = auto.quick = false;
     for (const d of Object.values(decks)) d.auto = null;
     if (wasFading && auto.live) { decks[other(auto.live)].engine?.pause(); settle(auto.live); }
     DJ.applyGains();
@@ -216,7 +216,7 @@
       return;
     }
     // load the next song shortly before the mix point
-    if (!auto.next && upNext.length && ((dur > 0 && t >= at - PRELOAD) || ended)) { // (a song that can't play counts as ended)
+    if (!auto.next && upNext.length && ((dur > 0 && t >= at - PRELOAD) || ended || auto.now)) { // (a song that can't play counts as ended)
       auto.next = 'loading';
       const ok = await take(idle.side);
       if (!auto.on) return;
@@ -224,14 +224,16 @@
       if (ok) { idle.auto = 0; DJ.applyGains(); }
       return;
     }
-    if (auto.next === 'ready' && (t >= at || ended)) {
+    if (auto.next === 'ready' && (t >= at || ended || auto.now)) {
+      auto.now = false;
       // PC songs with close tempos are synced; YouTube songs and far tempos just blend
       if (e.kind === 'local' && idle.engine.kind === 'local' && e.bpm && idle.engine.bpm) {
         if (DJ.sync(idle.side) == null) UI.refreshPitch?.(idle.side);
       }
       idle.auto = 0; DJ.applyGains();
       idle.engine.play();
-      const fadeLen = ended ? 0.01 : Math.max(0.01, len);
+      const fadeLen = ended ? 0.01 : Math.max(0.01, Math.min(len, auto.quick ? 4 : len));
+      auto.quick = false;
       auto.t = { fading: true, started: performance.now(), len: fadeLen };
       return;
     }
@@ -250,5 +252,13 @@
     for (const d of Object.values(decks)) d.auto = null;
     DJ.applyGains();
   }
-  window.LoudboxDJAuto = { render, stop: () => stop(true), start, startFrom, ejected, state: auto };
+  // mix into the next Up next song now (the phone remote's Next button), with a short blend
+  async function mixNow() {
+    if (!upNext.length && auto.next !== 'ready') return false;
+    if (!auto.on) { await start(); if (!auto.on) return false; }
+    if (auto.t?.fading) return true;
+    auto.now = auto.quick = true;
+    return true;
+  }
+  window.LoudboxDJAuto = { render, stop: () => stop(true), start, startFrom, mixNow, ejected, state: auto };
 })();

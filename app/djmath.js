@@ -12,6 +12,15 @@
   // Play pressed on a deck: if the crossfader has it (nearly) muted and the other deck is quiet, the crossfader
   // swings fully to it (returns the new position). While the other deck plays it stays put (returns 'muted'
   // so the screen can say why); null when the deck can already be heard.
+  // which deck the phone remote shows and controls: the one you hear
+  function remoteLead({ live, x, A, B }) {
+    if (live) return live;
+    const g = xfadeGains(x), pick = (ok) => {
+      const a = ok(A), b = ok(B);
+      return a && b ? (g.b > g.a ? 'B' : 'A') : a ? 'A' : b ? 'B' : null;
+    };
+    return pick((d) => d.loaded && d.playing && 1) || pick((d) => d.loaded);
+  }
   function playXfade(x, side, otherPlaying) {
     const g = xfadeGains(x), share = side === 'A' ? g.a : g.b;
     if (share > 0.05) return null;
@@ -105,7 +114,7 @@
     return from === 'A' ? -1 + 2 * p : 1 - 2 * p;
   }
 
-  const api = { playXfade, autoX, refineBpm, xfadeGains, eqDb, pitchRate, PITCH_RANGE, beatPhase, syncPlan, peaks, envelope, onsets };
+  const api = { remoteLead, playXfade, autoX, refineBpm, xfadeGains, eqDb, pitchRate, PITCH_RANGE, beatPhase, syncPlan, peaks, envelope, onsets };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.LoudboxDJMath = api;
 })(this);

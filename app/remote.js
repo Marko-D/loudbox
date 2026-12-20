@@ -51,7 +51,8 @@
   function songRow(song, { actions }) {
     const row = document.createElement('div');
     row.className = 'row';
-    const img = document.createElement('img'); img.src = thumb(song.id, 'default'); img.alt = ''; img.loading = 'lazy';
+    const img = document.createElement('img'); img.alt = ''; img.loading = 'lazy';
+    if (song.id) img.src = thumb(song.id, 'default'); else img.className = 'pc'; // a song from the PC has no picture
     const text = document.createElement('div');
     const t = document.createElement('div'); t.className = 't'; t.textContent = song.title || song.id;
     const a = document.createElement('div'); a.className = 'a'; a.textContent = song.author || '';
@@ -74,9 +75,10 @@
     const s = state && state.song;
     $('title').textContent = s ? s.title : 'Nothing playing';
     $('artist').textContent = s ? s.author : 'Pick a song below';
-    $('cover-empty').hidden = !!s;
+    $('cover-empty').hidden = !!(s && s.id);
+    $('cover-empty').textContent = s ? 'Song from your PC' : 'Nothing playing';
     const img = $('cover');
-    if (s) { const src = thumb(s.id); if (img.getAttribute('src') !== src) img.src = src; img.hidden = false; } else img.hidden = true;
+    if (s && s.id) { const src = thumb(s.id); if (img.getAttribute('src') !== src) img.src = src; img.hidden = false; } else img.hidden = true;
     const playing = !!(state && state.playing);
     $('play').innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
     $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play');

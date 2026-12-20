@@ -80,7 +80,7 @@ let player = null, playerReady = false, isPlaying = false, seeking = false;
 // mixing: two players ("decks"); `player` is always the main one. `blend` is set while songs overlap.
 const decks = []; let deck2Ready = false, blend = null, blendTried = '';
 const RM = window.loudboxRemote; // phone remote bridge, desktop app only
-let remoteOn = false, remoteClients = 0, lastRemoteTick = 0;
+let remoteOn = false, remoteClients = 0, lastRemoteTick = 0, remoteWasDj = false;
 
 /* ---------------- YouTube link parsing ---------------- */
 function parseYouTube(text) {
@@ -703,7 +703,8 @@ setInterval(() => {
   if ('mediaSession' in navigator && dur && isPlaying) {
     try { navigator.mediaSession.setPositionState({ duration: dur, position: Math.min(cur, dur), playbackRate: 1 }); } catch {}
   }
-  if (isPlaying && Date.now() - lastRemoteTick > 1000) { lastRemoteTick = Date.now(); publishRemote(); }
+  const djOpen = !!window.LoudboxDJUI?.isOpen; // the DJ's decks play on their own clock, and opening or closing it changes what the phone shows
+  if (((isPlaying || djOpen) && Date.now() - lastRemoteTick > 1000) || djOpen !== remoteWasDj) { lastRemoteTick = Date.now(); remoteWasDj = djOpen; publishRemote(); }
 }, 250);
 
 /* ---------------- now playing UI ---------------- */
@@ -1331,6 +1332,7 @@ else $('#get-app').hidden = false;
    Off on every start. While on, phones on the same Wi-Fi get the player state
    and send commands; electron-main.js relays both ways. */
 function remoteState() {
+  if (window.LoudboxDJUI?.isOpen) return window.LoudboxDJUI.remote.state(); // Loudbox DJ is open: the phone drives the decks
   const id = currentId(), s = id ? meta(id) : null;
   const song = (x) => { const m = meta(x); return { id: x, title: m.title, author: m.author }; };
   return {
@@ -1353,6 +1355,7 @@ function playNowFromRemote(id) {
 }
 function onRemoteCommand(c) {
   if (c.song && !state.songs[c.song.id]) cache[c.song.id] = { ...c.song };
+  if (window.LoudboxDJUI?.isOpen) { Promise.resolve(window.LoudboxDJUI.remote.command(c)).finally(() => setTimeout(publishRemote, 300)); return; }
   switch (c.type) {
     case 'toggle': return togglePlay();
     case 'play': if (playerReady) { finishBlend(); player.playVideo(); } return;

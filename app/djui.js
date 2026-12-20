@@ -555,6 +555,66 @@
   const toggle = () => (isOpen ? close() : open());
 
   const refreshPitch = (side) => { root.querySelector(`[data-ctl="pitch"][data-side="${side}"]`).value = decks[side].pitch; };
-  window.LoudboxDJUI = { open, close, toggle, loadEntry, upNext, refreshPitch, renderList, get isOpen() { return isOpen; }, get root() { return root; } };
+  /* ---------------- phone remote while the DJ is open ----------------
+     The phone shows the deck you hear (see LoudboxDJMath.remoteLead) and its buttons drive the decks. */
+  const held = new Set(); // decks the phone paused, so Play resumes the same ones
+  const asSong = (e) => (e.kind === 'yt' ? { id: e.id, title: meta(e.id).title, author: meta(e.id).author }
+    : { id: null, title: entryTitle(e), author: 'From this PC' });
+  function lead() {
+    const A = window.LoudboxDJAuto?.state;
+    const info = (d) => ({ loaded: !!d.engine, playing: !!d.engine?.playing });
+    const side = DM.remoteLead({ live: A?.on ? A.live : null, x: mixer.x, A: info(decks.A), B: info(decks.B) });
+    return side ? decks[side] : null;
+  }
+  function remoteState() {
+    const d = lead(), e = d?.engine;
+    return {
+      dj: true,
+      song: e ? (e.kind === 'yt' ? asSong({ kind: 'yt', id: d.key }) : { id: null, title: d.title, author: 'From this PC' }) : null,
+      playing: !!(decks.A.engine?.playing || decks.B.engine?.playing),
+      t: e ? e.time : 0,
+      dur: e ? e.duration : 0,
+      volume: Math.round(mixer.master * 100),
+      upNext: upNext.slice(0, 20).map(asSong),
+    };
+  }
+  function playSide(side) {
+    const d = decks[side];
+    if (!d.engine || d.engine.playing) return;
+    if (d.auto == null) {
+      const x = DM.playXfade(mixer.x, side, !!decks[other(side)].engine?.playing);
+      if (typeof x === 'number') { mixer.x = x; DJ.applyGains(); }
+    }
+    d.engine.play();
+  }
+  function remotePlay() {
+    const back = [...held].filter((s) => decks[s].engine); held.clear();
+    if (back.length) return back.forEach(playSide);
+    const d = lead();
+    if (d) return playSide(d.side);
+    if (upNext.length) window.LoudboxDJAuto?.start(true);
+  }
+  function remotePause() {
+    held.clear();
+    for (const d of Object.values(decks)) if (d.engine?.playing) { held.add(d.side); d.engine.pause(); }
+  }
+  const listsChanged = () => { window.LoudboxDJAuto?.render(); renderList(); };
+  function remoteCommand(c) {
+    const anyPlaying = decks.A.engine?.playing || decks.B.engine?.playing;
+    switch (c.type) {
+      case 'toggle': return anyPlaying ? remotePause() : remotePlay();
+      case 'play': return anyPlaying ? undefined : remotePlay();
+      case 'pause': return remotePause();
+      case 'next': held.clear(); return window.LoudboxDJAuto?.mixNow().then((ok) => { if (!ok) toast('Up next is empty'); });
+      case 'prev': { const d = lead(); return d?.engine?.seek(0); }
+      case 'seek': { const d = lead(); return d?.engine?.seek(c.t); }
+      case 'volume': mixer.master = c.v / 100; return DJ.applyGains();
+      case 'playNow': held.clear(); upNext.unshift({ kind: 'yt', id: c.song.id }); listsChanged(); return window.LoudboxDJAuto?.mixNow();
+      case 'playNext': upNext.unshift({ kind: 'yt', id: c.song.id }); return listsChanged();
+      case 'addToQueue': upNext.push({ kind: 'yt', id: c.song.id }); return listsChanged();
+    }
+  }
+
+  window.LoudboxDJUI = { open, close, toggle, loadEntry, upNext, refreshPitch, renderList, remote: { state: remoteState, command: remoteCommand }, get isOpen() { return isOpen; }, get root() { return root; } };
   document.querySelectorAll('.nav-dj').forEach((b) => b.addEventListener('click', toggle));
 })();

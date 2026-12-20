@@ -96,6 +96,8 @@ The **×** in the corner of a deck's video or platter removes its song.
 
 The music keeps playing on your PC; your phone is the remote. The remote is off every time Loudbox starts, and nothing is open to your network while it's off. Turning it off disconnects every phone, and the next time you turn it on you get a new QR code (old links stop working).
 
+While **Loudbox DJ** is open, the phone controls the DJ: it shows the deck you hear, Play and Pause stop and resume the decks, Next blends into the next song in Up next, the volume sets the DJ's overall volume, and songs you pick on the phone go into Up next (Play now mixes into them right away).
+
 ## Keyboard shortcuts
 
 | Key | Action |
